@@ -47,10 +47,10 @@ Priority: **P1** trust-breaking · **P2** fitness model · **P3** quality of lif
 
 | ID | Problem | Fix idea |
 |---|---|---|
-| Q1 | "Today's status", "What's workout log for today" get placeholder replies ("Here is your status for today.") | Route read-only questions (status, plan, gym log, protein, sleep, reminders) to deterministic handlers; the model only classifies. |
-| Q2 | "sleep log" → "No nights recorded yet" (**verify** whether earlier "good night"/"up" were recorded) | Show the last 7 nights; say how to log one. |
-| Q3 | Near-duplicate overdue reminders (switches + cement) both nag every morning | Detect near-duplicates when creating; show an overdue reminder at most twice, then ask once "still needed?" and auto-close. Fits the no-debt rule. |
-| Q4 | Morning footer always says "done with gym…" even with no gym planned | Make the tip depend on what is actually in today's plan. |
+| ✅ Q1 | "Today's status", "What's workout log for today" get placeholder replies ("Here is your status for today.") | Route read-only questions (status, plan, gym log, protein, sleep, reminders) to deterministic handlers; the model only classifies. |
+| ✅ Q2 | "sleep log" → "No nights recorded yet" (**verify** whether earlier "good night"/"up" were recorded) | Show the last 7 nights; say how to log one. |
+| ✅ Q3 | Near-duplicate overdue reminders (switches + cement) both nag every morning | Detect near-duplicates when creating; show an overdue reminder at most twice, then ask once "still needed?" and auto-close. Fits the no-debt rule. |
+| ✅ Q4 | Morning footer always says "done with gym…" even with no gym planned | Make the tip depend on what is actually in today's plan. |
 
 ---
 
@@ -79,9 +79,9 @@ Goal: you never need a command or a magic phrase. Commands stay as shortcuts onl
 | N1 | **Conversation state** (tiny working memory): the last bot action (revision id + what it changed), any pending question with its options, and the last entity mentioned (exercise, plan item, reminder). Included in every understanding call and checked first by code. | Lets short replies refer to something. Fixes B1; makes "no, face pull", "that was yesterday", "undo that" resolvable without commands. |
 | N2 | **Declarative workout edits.** The model sees today's session (exercises with set numbers) and returns *the intended state for the exercises mentioned*. Code diffs it against the session: add missing sets, change differing ones, leave equal ones. Plus semantic ops: `add_sets`, `amend_set`, `rename_exercise`, `remove_exercise`, `set_meta`. No `append`/`replace` flag to guess. | Restating a log twice changes nothing (idempotent). Fixes B6 and B3, and covers "set 2 was 10 not 12". |
 | N3 | **Show the diff, not "Logged".** Reply with what changed: `Bench set 2: 12 → 10 reps · Face Full → Face Pull (3 sets moved)`. | You catch a wrong parse at a glance, with `/undo` or "undo that" one step away. |
-| N4 | **Act, show, allow undo** for reversible changes; **ask** only when the change is destructive or truly ambiguous (e.g. would delete sets, or two plausible matches). Confidence is the model's, but the threshold lives in code. | Fewer prompts, and still safe. |
+| ✅ N4 | **Act, show, allow undo** for reversible changes; **ask** only when the change is destructive or truly ambiguous (e.g. would delete sets, or two plausible matches). Confidence is the model's, but the threshold lives in code. | Fewer prompts, and still safe. |
 | N5 | **One shared entity resolver** (exercises, plan items, reminders, reading items): alias → fuzzy/sound-alike → ask. Corrections teach new aliases. Currently `resolvePlanItem` and the exercise matcher are separate and exact-ish. | "Face full", "gym", "the scalability one" all resolve the same way. Fixes B2 and F5. |
-| N6 | **Questions answered from data.** Anything that reads like a question about your own state routes to deterministic views (plan, gym log, protein, sleep, reminders); the model only phrases it if needed. | Fixes Q1; "how's my protein?" just works. |
+| ✅ N6 | **Questions answered from data.** Anything that reads like a question about your own state routes to deterministic views (plan, gym log, protein, sleep, reminders); the model only phrases it if needed. | Fixes Q1; "how's my protein?" just works. |
 | N7 | **Eval set from real messages.** Every message that landed in the inbox or needed a correction goes into `tests/` as `text + context → expected ops`, including the cases from this document. Run before changing prompts. | Natural language regresses silently; this is how it stays fixed. |
 
 Keep deterministic fast paths (cheap, instant, no model call) for the unambiguous forms — they just stop being the *only* way.

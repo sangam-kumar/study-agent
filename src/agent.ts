@@ -35,7 +35,7 @@ import type { JobTimes } from "./jobs.ts";
 import { WEEKDAY_NAMES, addDays, dateLabel, dayKey, istWallToMs, weekdayIndex } from "./time.ts";
 import { formatIn, formatWhen } from "./reminder-time.ts";
 import {
-  REMINDER_BUTTONS, describeRepeat, findDuplicate, getReminder, insertReminder, markCancelled, markDone, markFired, nextOccurrence,
+  REMINDER_BUTTONS, describeRepeat, findDuplicate, getReminder, reviewOverdue, insertReminder, markCancelled, markDone, markFired, nextOccurrence,
   renderReminderList, reschedule, resolveReminder, tomorrowAt,
 } from "./reminders.ts";
 import { GitHubClient } from "./github/client.ts";
@@ -706,6 +706,7 @@ Total queued articles: <b>${count}</b>`
     const today = dayKey(nowMs);
     // Normally locked last night. If the evening never happened, plan and lock it now.
     if (loadDayRow(db, today)?.status !== "locked") lockDay(db, today, "auto", nowMs);
+    reviewOverdue(db, today);
     await telegram.sendMessage(chatId, renderMorning(db, today), "HTML", undefined, "morning_plan");
     if (trigger !== "manual") recordEvent(db, "morning_brief", today, { trigger }, nowMs);
     if (trigger === "fallback") recordAgentMessage(db, "morning", nowMs);
@@ -906,6 +907,7 @@ Total queued articles: <b>${count}</b>`
           "⏰ <b>Reminders &amp; other</b>",
           "• <i>remind me Friday 4pm to call the bank</i> · <i>every Monday 9am review the week</i> · <i>submit the form by Friday</i> (no time = on your list, no ping)",
           "• When one fires: ✅ Done · ⏰ 1h · 📅 Tomorrow. No answer → one repeat after 30 min, then it's in the evening recap.",
+          "• A task that is overdue shows for two mornings, then I ask once if it is still needed, then close it (nothing is deleted). Saying nearly the same thing twice does not add it twice.",
           "• <code>/reminders</code> · <code>/done &lt;id&gt;</code> · <code>/cancel &lt;id&gt;</code> (or <i>cancel the bank reminder</i>) · <code>/remind &lt;minutes&gt; &lt;text&gt;</code>",
           "• <code>/inbox</code> - Messages I wasn't sure about (<code>/inbox done &lt;id&gt;</code>)",
           "• Tell me about the agent itself — <i>bug: …</i>, <i>idea: …</i>, <i>note for the dev: …</i> — and it is saved as feedback, listed by <code>/feedback</code> (<code>/feedback done &lt;id&gt;</code>) and written into that day's note. A plain note (<i>knee hurts, go easy on legs</i>) is only remembered for a few days.",
@@ -919,6 +921,7 @@ Total queued articles: <b>${count}</b>`
           "• <i>finished the 100 page ML book</i> · <i>drop Sapiens, boring</i> · <i>did 3 DSA problems</i>",
           "• <i>remind me at 6:30 pm to play ball</i> · <i>remind me Friday at 4pm to submit the form</i>",
           "• <i>knee hurts, go easy on legs</i>",
+          "• Ask about your own data (nothing changes): <i>what's my status</i> · <i>what's today's workout log</i> · <i>how's my protein</i> · <i>sleep log</i> · <i>what reminders do I have</i> · <i>how was my gym week</i>",
           "• Short replies are read against what I last said: <i>ok</i> locks tomorrow after the evening message, <i>done</i> on a reminder, <i>both</i> / <i>the second</i> on a question. Swipe-reply to a message to answer that exact one.",
           "• <i>good night</i> / <i>up</i> · <i>working from home all week</i> · <i>today's workout: legs and shoulders</i>",
           "If I'm unsure I save it to /inbox and change nothing. If I can't reach the AI I say so; the slash commands above still work. Send a URL to queue it.",

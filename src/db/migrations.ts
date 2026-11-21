@@ -351,6 +351,11 @@ CREATE TABLE IF NOT EXISTS activity_log (
 CREATE INDEX IF NOT EXISTS idx_activity_date ON activity_log(date, id);
 `;
 
+const V12_SQL = `
+ALTER TABLE reminders ADD COLUMN nags INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE reminders ADD COLUMN nag_date TEXT;
+`;
+
 export interface Migration {
   version: number;
   name: string;
@@ -371,6 +376,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 9, name: "chat log: both sides of the conversation", sql: V9_SQL },
   { version: 10, name: "protein entries and agent feedback", sql: V10_SQL },
   { version: 11, name: "runs and CrossFit", sql: V11_SQL },
+  { version: 12, name: "reminder hygiene: overdue nags", sql: V12_SQL },
 ];
 
 /** Apply any migration not yet recorded. Safe on a database that predates schema_migrations. */

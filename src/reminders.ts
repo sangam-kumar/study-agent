@@ -91,10 +91,23 @@ export function nextOccurrence(rule: string, dueMs: number, nowMs: number): numb
 
 const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
-/** An open reminder with the same text at (about) the same time, or the same task on the same day. */
+const FILLER = new Set(["the", "a", "an", "to", "my", "for", "of", "on", "and", "please", "i", "need", "must", "should", "remember"]);
+const words = (t: string) => new Set(norm(t).split(" ").filter((w) => w && !FILLER.has(w)));
+
+/** Nearly the same words: identical, or at least 75% overlap with 3 or more words. "buy switches" and "buy cement" are not. */
+export function sameThing(a: string, b: string): boolean {
+  if (norm(a) === norm(b)) return true;
+  const x = words(a);
+  const y = words(b);
+  const both = [...x].filter((w) => y.has(w)).length;
+  const all = new Set([...x, ...y]).size;
+  return all >= 3 && both / all >= 0.75;
+}
+
+/** An open reminder that is about the same thing at (about) the same time, or the same task on the same day. */
 export function findDuplicate(db: Db, text: string, when: { dueMs?: number; dueDate?: string }): Reminder | null {
   const open = db.all<Reminder>(`SELECT ${COLS} FROM reminders WHERE status IN ('pending','dispatched')`);
-  return open.find((r) => norm(r.text) === norm(text) && (
+  return open.find((r) => sameThing(r.text, text) && (
     when.dueDate ? r.due_date === when.dueDate : r.due_date === null && Math.abs(r.trigger_at - (when.dueMs ?? 0)) < 60_000
   )) ?? null;
 }
@@ -169,11 +182,48 @@ export function unanswered(db: Db, nowMs: number): Reminder[] {
   );
 }
 
+/** Overdue mornings shown normally, then asked about once, then closed. */
+export const SHOW_MORNINGS = 2;
+
+/**
+ * Counts this morning against every overdue date-only task (once per date, however often the morning is rendered)
+ * and closes the ones that have run out: shown twice, asked on the third, closed on the fourth. Nothing is deleted.
+ */
+export function reviewOverdue(db: Db, date: string): Reminder[] {
+  const overdue = db.all<Reminder & { nags: number; nag_date: string | null }>(
+    `SELECT ${COLS}, nags, nag_date FROM reminders WHERE due_date IS NOT NULL AND due_date < ? AND status = 'pending' ORDER BY due_date, id`, date,
+  );
+  const closed: Reminder[] = [];
+  for (const r of overdue) {
+    if (r.nag_date === date) continue;
+    const nags = r.nags + 1;
+    if (nags > SHOW_MORNINGS + 1) {
+      db.run("UPDATE reminders SET status = 'cancelled', nags = ?, nag_date = ? WHERE id = ?", nags, date, r.id);
+      closed.push(r);
+    } else {
+      db.run("UPDATE reminders SET nags = ?, nag_date = ? WHERE id = ?", nags, date, r.id);
+    }
+  }
+  return closed;
+}
+
 /** Morning line: today's and overdue date-only tasks. */
 export function morningTaskLine(db: Db, date: string): string {
-  const due = tasksDue(db, date);
-  if (due.length === 0) return "";
-  return `📌 ${due.map((t) => `${esc(t.text)}${t.due_date! < date ? " <i>(overdue)</i>" : t.due_date === date ? " <i>(today)</i>" : ""} <code>/done ${t.id}</code>`).join(" · ")}`;
+  const due = db.all<Reminder & { nags: number }>(
+    `SELECT ${COLS}, nags FROM reminders WHERE due_date IS NOT NULL AND due_date <= ? AND status = 'pending' ORDER BY due_date, id`, date,
+  );
+  const closed = db.all<Reminder>(`SELECT ${COLS} FROM reminders WHERE status = 'cancelled' AND nag_date = ? AND nags > ? ORDER BY id`, date, SHOW_MORNINGS + 1);
+  const lines: string[] = [];
+  const asking = due.filter((t) => t.due_date! < date && t.nags === SHOW_MORNINGS + 1);
+  const normal = due.filter((t) => !asking.includes(t));
+  if (normal.length) {
+    lines.push(`📌 ${normal.map((t) => `${esc(t.text)}${t.due_date! < date ? " <i>(overdue)</i>" : t.due_date === date ? " <i>(today)</i>" : ""} <code>/done ${t.id}</code>`).join(" · ")}`);
+  }
+  for (const t of asking) {
+    lines.push(`🤔 Still needed? <b>${esc(t.text)}</b> has been overdue for days. <code>/done ${t.id}</code> or <code>/cancel ${t.id}</code>. I will close it tomorrow if I hear nothing.`);
+  }
+  if (closed.length) lines.push(`🧹 Closed, overdue for too long: ${closed.map((t) => esc(t.text)).join(" · ")}`);
+  return lines.join("\n");
 }
 
 /** Evening lines: reminders that fired and got no answer, and tasks due by tomorrow. */

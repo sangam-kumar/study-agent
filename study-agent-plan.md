@@ -307,9 +307,9 @@ flowchart TD
 * **Phase Doc:** `docs/phase-19-questions-and-hygiene.md`
 * **Sub-steps:**
   - [x] 19.1 `question` intent answered by code from the same renderers as the commands (status, plan, gym, protein, sleep, reminders, week); sleep with partial data (Q1, N6, Q2).
-  - [ ] 19.2 Reminder hygiene: an overdue task shows twice, is asked about once, then closed; near-duplicates are not added twice (Q3).
-  - [ ] 19.3 Morning tip built from today's open plan items (Q4).
-  - [ ] 19.4 `/help`, docs, backlog statuses.
+  - [x] 19.2 Reminder hygiene: an overdue task shows twice, is asked about once, then closed; near-duplicates are not added twice (Q3).
+  - [x] 19.3 Morning tip built from today's open plan items (Q4).
+  - [x] 19.4 `/help`, docs, backlog statuses.
 * **Check:** the walk-through at the end of the phase doc.
 
 ### Phases 20+: Dashboard [D-1 … D-6]

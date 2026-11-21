@@ -256,6 +256,25 @@ export function renderEvening(db: Db, today: string, nowMs = Date.now()): string
   return lines.join("\n");
 }
 
+/**
+ * The line under the morning plan: examples taken from what is actually still open today, so it never suggests
+ * "done with gym" on a day with no gym.
+ */
+export function morningTip(db: Db, date: string): string {
+  const items = loadItems(db, date);
+  if (items.length === 0) return 'Nothing planned today. Say "add call mom" to add something. /plan shows the day.';
+  const open = items.filter((i) => i.status === "planned");
+  if (open.length === 0) return "Everything on today's plan is done or skipped. Say \"add call mom\" to add something. /plan shows the day.";
+  const word = (i: (typeof open)[number]) =>
+    i.lane === "fitness" ? (i.title.replace(/^gym:.*/i, "gym").split(/[\s(:]/)[0].toLowerCase() || "gym")
+    : i.lane === "study" ? (/dsa/i.test(i.title) ? "DSA" : "study")
+    : i.lane === "reading" ? "reading"
+    : i.title.split(" ").slice(0, 2).join(" ").toLowerCase();
+  const words = [...new Set(open.map(word))];
+  const examples = [`"done with ${words[0]}"`, ...(words.length > 1 ? [`"skip ${words[1]}"`] : []), '"feeling low"'];
+  return `Tell me as you go: ${examples.join(", ")}. /plan to see this again.`;
+}
+
 /** The morning message: the locked plan, filled in. */
 export function renderMorning(db: Db, date: string): string {
   const row = loadDayRow(db, date);
@@ -264,7 +283,7 @@ export function renderMorning(db: Db, date: string): string {
   const sleepLine = slept ? `
 <i>😴 slept ${formatHours(slept.hours)}</i>` : "";
   const tasks = morningTaskLine(db, date);
-  return [`☀️ <b>${dateLabel(date)}</b>${mark}${sleepLine}`, renderDayBlock(db, date), ...(tasks ? [tasks] : []), "", `<i>Tell me as you go: "done with gym", "skip reading", "feeling low". /plan to see this again.</i>`].join("\n");
+  return [`☀️ <b>${dateLabel(date)}</b>${mark}${sleepLine}`, renderDayBlock(db, date), ...(tasks ? [tasks] : []), "", `<i>${morningTip(db, date)}</i>`].join("\n");
 }
 
 export function renderPlan(db: Db, date: string): string {

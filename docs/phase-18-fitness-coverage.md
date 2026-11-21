@@ -52,8 +52,8 @@ Each ends with typecheck, test typecheck and tests green, and its own commit.
 - [x] **18.1 Coverage.** `lastTrained`, `suggestSplit`, `gatherPlanInput` switched; tests (never trained, legs overdue, trainer swap, imported history, ties).
 - [x] **18.2 Activities.** Migration 11 `activity_log`, `log_activity` op, `activity` intent, completes the day's slot, `/gym` and weekly lines; tests and live-check.
 - [x] **18.3 Focus.** `workout_plan` intent and `set_gym_focus`; replaces the announce chat rule; tests and live-check.
-- [ ] **18.4 No-gym day.** `lane` on done / skip / move, friendly reply; tests and live-check.
-- [ ] **18.5 Docs.** `/help`, this doc, plan, backlog (F1–F5).
+- [x] **18.4 No-gym day.** `lane` on done / skip / move, friendly reply; tests and live-check.
+- [x] **18.5 Docs.** `/help`, this doc, plan, backlog (F1–F5).
 
 ## 7. Not in this phase
 
@@ -69,3 +69,14 @@ npm run live-check -- --only activity,workout_plan,plan
 ```
 
 After deploy: "5 km run in 32 minutes" → logged and the gym item done; "trainer says biceps only today" → today's item becomes Gym: Biceps; log biceps sets → tomorrow's suggestion is not Back / Biceps; "skipping the gym today" on a rest day → the kind reply; `/gym` shows the run.
+
+## 9. Where the build differs
+
+* **Coverage also counts a ticked gym item with no sets.** "Done with gym" (no log) means the planned split was trained that day, so the next suggestion moves on, as the old pointer did. A session with sets always wins over the item.
+* **A run or CrossFit replaces the item's split ref** (`activity:run`) so the split that was planned is never counted as trained.
+* **`workout_plan` carries muscle groups, not text.** The model returns `groups` (chest, triceps, back, biceps, shoulders, legs, core); code maps them to a split. A focus with no groups falls back to the coverage suggestion. A lift item always keeps a `rotation:fitness:N` ref so that logging sets finds and completes the same item (no duplicate).
+* **"Skip the gym" with the word gym** still matches any fitness item (the existing lane-word rule), so on a mobility day it skips the Mobility item. The new kind reply is for words that match nothing ("skip the run") and for a day with no fitness item at all.
+* **Views:** `activities` (Phase 15 registry). **Reset:** `activity_log` clears with `workouts`.
+* **Verified live (Gemini flash-lite):** 5 km run, crossfit, a jog, miles → km and "yesterday"; "today's workout: legs/shoulders", "trainer says biceps only", a 5 km run, "tomorrow is crossfit"; skipping the gym on a no-gym day; "done with gym" unchanged.
+* **Not done on purpose:** the weekly template in `seed/config.json`, seeding the missed days, and the plan for the coming weeks (waiting on you).
+

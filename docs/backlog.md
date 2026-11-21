@@ -37,11 +37,11 @@ Priority: **P1** trust-breaking · **P2** fitness model · **P3** quality of lif
 
 | ID | Problem | Fix idea |
 |---|---|---|
-| F1 | Agent expects the scheduled focus group and keeps asking, even after a different session was logged (e.g. 5 km run + biceps only on trainer's orders) | **Any logged fitness activity completes the day.** Nothing owed; stop asking. |
-| F2 | Rotation is a fixed pointer through Biceps/Back → Shoulder/Triceps → Legs → Chest | Replace with **weekly coverage**: track which muscle groups were trained this week, suggest the most overdue one. Legs ≈ once a week, soft. Pattern (Mon–Wed distinct, Thu–Fri repeat, Sat CrossFit) is a default suggestion, not an obligation. |
-| F3 | Runs and CrossFit are not first-class | Activity types: lift / run / crossfit / mobility, each loggable (run: distance, time). All count toward the fitness slot. |
-| F4 | Trainer changes the plan on the day | "Trainer says biceps only" becomes today's session; tomorrow's suggestion recomputes from coverage. |
-| F5 | "Skipping the gym today" → "couldn't find gym in the plan" on a day with no gym item | Say "No gym planned today (rest day per your pattern)" and offer to log an unplanned session. |
+| ✅ F1 | Agent expects the scheduled focus group and keeps asking, even after a different session was logged (e.g. 5 km run + biceps only on trainer's orders) | **Any logged fitness activity completes the day.** Nothing owed; stop asking. |
+| ✅ F2 | Rotation is a fixed pointer through Biceps/Back → Shoulder/Triceps → Legs → Chest | Replace with **weekly coverage**: track which muscle groups were trained this week, suggest the most overdue one. Legs ≈ once a week, soft. Pattern (Mon–Wed distinct, Thu–Fri repeat, Sat CrossFit) is a default suggestion, not an obligation. |
+| ✅ F3 | Runs and CrossFit are not first-class | Activity types: lift / run / crossfit / mobility, each loggable (run: distance, time). All count toward the fitness slot. |
+| ✅ F4 | Trainer changes the plan on the day | "Trainer says biceps only" becomes today's session; tomorrow's suggestion recomputes from coverage. |
+| ✅ F5 | "Skipping the gym today" → "couldn't find gym in the plan" on a day with no gym item | Say "No gym planned today (rest day per your pattern)" and offer to log an unplanned session. |
 
 ### P3 — quality of life
 

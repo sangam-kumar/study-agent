@@ -384,3 +384,30 @@ test("workout_plan: what today is becomes set_gym_focus; only today to a week ah
   assert.equal((await run(db, m({ date: "2026-10-20" }), "x")).kind, "inbox", "not the past");
   assert.equal((await run(db, m({ activity: "swim" }), "x")).kind, "inbox");
 });
+
+test("plan: skipping the gym on a day with no gym says so kindly; done items are reported as done; other lanes keep the old message", async () => {
+  const db = world();
+  const skip = (fields: Record<string, unknown>) => model("plan", 0.9, { action: "skip", ref: "gym", date: "2026-10-30", ...fields });
+
+  const none = await run(db, skip({ lane: "fitness" }), "skipping the gym today");
+  assert.equal(none.kind, "reply");
+  if (none.kind === "reply") assert.match(none.html, /^No gym is planned for .*Send the sets whenever you train/);
+  assert.equal(count(db, "inbox"), 0, "nothing goes to the inbox");
+
+  applyOp(db, { type: "add_item", date: "2026-10-30", lane: "fitness", title: "Gym: Legs / Shoulders" }, { now });
+  applyOp(db, { type: "set_item_status", item_id: db.all<{ id: number }>("SELECT id FROM plan_item WHERE title LIKE 'Gym:%'")[0].id, status: "done" }, { now });
+  const done = await run(db, skip({ lane: "fitness", ref: "run" }), "skip the run");
+  assert.equal(done.kind, "reply");
+  if (done.kind === "reply") assert.match(done.html, /already done: Gym: Legs \/ Shoulders/);
+
+  applyOp(db, { type: "add_item", date: "2026-10-31", lane: "fitness", title: "Mobility (lower)" }, { now });
+  const mob = await run(db, skip({ lane: "fitness", ref: "run", date: "2026-10-31" }), "skip the run tomorrow");
+  assert.equal(mob.kind, "reply");
+  if (mob.kind === "reply") assert.match(mob.html, /No gym is planned for .*the fitness item is Mobility \(lower\)/);
+
+  const other = await run(db, skip({ lane: "study", ref: "dsa" }), "skip dsa");
+  assert.equal(other.kind, "reply");
+  if (other.kind === "reply") assert.match(other.html, /couldn't find "dsa"/);
+  const noLane = await run(db, skip({ ref: "nothing here" }), "skip it");
+  assert.equal(noLane.kind === "reply" && /couldn't find/.test(noLane.html), true, "no lane hint: unchanged behaviour");
+});

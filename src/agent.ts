@@ -888,6 +888,7 @@ Total queued articles: <b>${count}</b>`
           "• Fix it in plain words: <i>face full should be face pull</i> · <i>set 2 of bench was 10 reps</i> · <i>actually bench was 22.5x10</i> · <i>remove calves</i>. <code>/undo</code> reverses any of them.",
           "• A name that looks like a misspelling of one I know (<i>face full</i>) gets a question first: reply <b>yes</b>, <b>new</b>, or the right name. I remember the spelling next time.",
           "• When I ask \"which one?\", just answer: <i>both</i>, <i>1</i>, <i>the second</i>, <i>neither</i>.",
+          "• Runs and CrossFit count as the day's session: <i>5 km run in 32 minutes</i> · <i>did crossfit today</i>. Say what today is and the plan follows: <i>trainer says biceps only</i> · <i>today's workout: legs and shoulders</i> · <i>tomorrow is crossfit</i>. The next gym day suggests whichever muscle groups you have gone longest without; a missed day or a break owes nothing.",
           "• <code>/gym</code> - This week (lifts, mobility, protein) and the last session · <code>/gym yesterday</code>",
           "• <code>/lift bench</code> - Last few times and your best set",
           "• Protein adds up through the day: <i>whey</i> · <i>two scoops of whey</i> · <i>soy chunks</i> · <i>protein 26</i>. <i>protein total 90</i> sets the total; <i>whey is 30 g now</i> changes a preset. I show the running total against your 90–120 g. <code>/protein</code> lists today and the presets (<code>/protein 26</code> adds, <code>/protein total 90</code> sets).",

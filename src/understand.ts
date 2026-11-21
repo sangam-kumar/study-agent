@@ -15,8 +15,8 @@ import { ReminderTimeError, resolveDelayMinutes } from "./reminder-time.ts";
 import { firstOccurrence, parseRepeat, resolveReminder } from "./reminders.ts";
 import { buildSnapshot } from "./snapshot.ts";
 import { queryPlan } from "./seed.ts";
-import { resolvePlanItem } from "./day.ts";
-import { addDays, dayKey, istWallToMs } from "./time.ts";
+import { loadItems, resolvePlanItem } from "./day.ts";
+import { addDays, dateLabel, dayKey, istWallToMs } from "./time.ts";
 import { findExercise } from "./exercises.ts";
 import { parseSets } from "./sets.ts";
 import { PRESETS_KEY, findPreset, proteinPresets } from "./fitness.ts";
@@ -121,7 +121,7 @@ const EXTRACT_SCHEMAS: Record<Intent, JsonSchema> = {
       action: { type: "string", enum: [...PLAN_ACTIONS] },
       ref: { type: "string", description: "done/skip/move: the item as the user named it" },
       title: { type: "string", description: "add: the task" },
-      lane: { type: "string", enum: [...ADD_LANES] },
+      lane: { type: "string", enum: [...ADD_LANES], description: "add: the lane of the new task. done/skip/move: the lane the named item belongs to when clear (gym, run, lift, workout = fitness)" },
       date: { type: "string", description: "YYYY-MM-DD from the calendar. add/move: the target day. done/skip: the day the item is on (today unless said otherwise)." },
     },
     ["action", "date"],
@@ -261,7 +261,9 @@ const LANE_HANDLERS: Record<Intent, (db: Db, nowMs: number) => { validate: (raw:
         action,
         ref: action === "add" ? undefined : str(o, "ref", 120),
         title: action === "add" ? str(o, "title", 200) : undefined,
-        lane: action === "add" ? (o.lane === undefined || o.lane === null || o.lane === "" ? "personal" : oneOf(o, "lane", ADD_LANES)) : undefined,
+        lane: action === "add"
+          ? (o.lane === undefined || o.lane === null || o.lane === "" ? "personal" : oneOf(o, "lane", ADD_LANES))
+          : (ADD_LANES as readonly unknown[]).includes(o.lane) ? (o.lane as string) : undefined, // only a hint when finding an item
         date: optYmd(o, "date", nowMs),
       };
       if (action === "move" && !v.date) throw new ValidationError("date is required for move");
@@ -278,6 +280,19 @@ const LANE_HANDLERS: Record<Intent, (db: Db, nowMs: number) => { validate: (raw:
         if (found.options) {
           const action = v.action as "done" | "skip" | "move";
           return { kind: "choose", html: found.reply, pending: { kind: "choose_item", action, toDate: action === "move" ? v.date : undefined, options: found.options } };
+        }
+        // "skipping the gym" on a day with no gym: say so kindly instead of "couldn't find it".
+        if (v.lane === "fitness") {
+          const day = where[0];
+          const fit = loadItems(db, day).filter((i) => i.lane === "fitness");
+          const open = fit.filter((i) => i.status === "planned");
+          if (fit.length === 0) {
+            return { kind: "reply", html: `No gym is planned for ${dateLabel(day)} (a rest day in your pattern). Send the sets whenever you train and I will log it as an unplanned session.` };
+          }
+          if (open.length > 0) {
+            return { kind: "reply", html: `No gym is planned for ${dateLabel(day)}; the fitness item is ${open.map((i) => esc(i.title)).join(", ")}. Say "skip ${esc(open[0].title.toLowerCase())}" to skip that, or send sets to log a session.` };
+          }
+          return { kind: "reply", html: `Your fitness item for ${dateLabel(day)} is already ${fit[0].status}: ${esc(fit[0].title)}. /plan shows the day.` };
         }
         return { kind: "reply", html: found.reply };
       }

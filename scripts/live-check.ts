@@ -198,6 +198,8 @@ const cases: Case[] = [
   { group: "workout_plan", text: "trainer says biceps only today", expect: "set_gym_focus lift, biceps", check: (o) => op1(o).type === "set_gym_focus" && op1(o).activity === "lift" && JSON.stringify(op1(o).groups ?? []).includes("biceps") },
   { group: "workout_plan", text: "doing a 5 km run today", expect: "set_gym_focus run", check: isOp("set_gym_focus", { activity: "run" }) },
   { group: "workout_plan", text: "tomorrow is crossfit", expect: "set_gym_focus crossfit, tomorrow", check: isOp("set_gym_focus", { activity: "crossfit", date: "2026-11-03" }) },
+  // no-gym day (Phase 18): tomorrow (Tue) has no gym item in the live-check week
+  { group: "plan", text: "skipping the gym tomorrow", expect: "a kind reply or skip of the mobility item, never inbox", check: (o) => (o.kind === "reply" && /No gym is planned|already/.test(o.html)) || (o.kind === "ops" && op1(o).type === "set_item_status") },
   { group: "snooze", text: "pause your messages for 3 hours, I'm in a meeting", expect: "snooze 3h", check: (o) => o.kind === "snooze" && o.hours === 3 },
   { group: "chat", text: "hey how's it going", expect: "a reply, nothing changed", check: (o) => o.kind === "reply" },
   { group: "vague", text: "the thing from earlier", expect: "inbox or a question", check: (o) => o.kind === "inbox" || o.kind === "reply", workers: true },

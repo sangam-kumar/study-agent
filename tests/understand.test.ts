@@ -422,3 +422,36 @@ test("question: what is asked becomes an outcome (no ops, nothing saved); bad to
   assert.equal((await run(db, q({ date: "2026-08-01" }), "x")).kind, "inbox", "not months back");
   assert.equal(count(db, "revision"), 0, "a question changes nothing");
 });
+
+test("reading: a book that is not on the shelf is added in the state you described; an author's name finds their books", async () => {
+  const db = world();
+  const start = (fields: Record<string, unknown>) => model("reading", 0.9, { action: "start", ref: "bernstein", ...fields });
+
+  // "I have started reading a splendid exchange by bernstein", nothing like it on the shelf
+  const out = await run(db, start({ title: "A Splendid Exchange", author: "William Bernstein" }), "I have started reading a splendid exchange by bernstein");
+  assert.deepEqual(out, { kind: "ops", ops: [{ type: "add_reading", title: "A Splendid Exchange", author: "William Bernstein", state: "sampling" }] });
+  const done = await run(db, start({ action: "done", title: "Sapiens", author: "" }), "finished sapiens");
+  assert.deepEqual(done, { kind: "ops", ops: [{ type: "add_reading", title: "Sapiens", state: "done" }] });
+
+  // no title to add: say how to
+  const noTitle = await run(db, start({}), "started bernstein");
+  assert.equal(noTitle.kind, "reply");
+  if (noTitle.kind === "reply") assert.match(noTitle.html, /Nothing on the shelf matches "bernstein"\. To add it, say <i>add &lt;title&gt; by &lt;author&gt;<\/i>\./);
+
+  // only start and finish add; dropping something not there does not
+  const drop = await run(db, model("reading", 0.9, { action: "drop", ref: "nothing", title: "Some Book" }), "drop some book");
+  assert.equal(drop.kind, "reply");
+});
+
+test("reading: once added, the book is on the shelf with its author, and the author's name now resolves to it", async () => {
+  const db = world();
+  applyOp(db, { type: "add_reading", title: "A Splendid Exchange", author: "William Bernstein", state: "sampling" }, { now });
+  const row = db.all<{ state: string; author: string; started_at: string | null }>("SELECT state, author, started_at FROM reading_item WHERE title = 'A Splendid Exchange'")[0];
+  assert.deepEqual([row.state, row.author, row.started_at !== null], ["sampling", "William Bernstein", true]);
+
+  const keep = await run(db, model("reading", 0.9, { action: "keep", ref: "bernstein" }), "keep bernstein");
+  assert.equal(keep.kind, "ops");
+  if (keep.kind === "ops") assert.equal(keep.ops[0].type, "keep_reading");
+  assert.throws(() => applyOp(db, { type: "add_reading", title: "A Splendid Exchange", state: "sampling" }, { now }), /already on the shelf/);
+  assert.throws(() => applyOp(db, { type: "add_reading", title: "X", state: "active" as "sampling" }, { now }));
+});

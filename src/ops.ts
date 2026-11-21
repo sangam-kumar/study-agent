@@ -64,7 +64,8 @@ export type Op =
   | { type: "set_config"; key: string; value: string }
   | { type: "set_place"; dates: string[]; place: "OFFICE" | "REMOTE" }
   | { type: "set_places"; places: { date: string; place: "OFFICE" | "REMOTE" }[] }
-  | { type: "add_reading"; title: string; author?: string; kind?: string; url?: string; note?: string; slot?: ReadingSlot; shortlist?: boolean }
+  /** `state` is where the book starts: the shelf (default), sampling ("I started reading X") or done ("I finished X"). */
+  | { type: "add_reading"; title: string; author?: string; kind?: string; url?: string; note?: string; slot?: ReadingSlot; shortlist?: boolean; state?: "backlog" | "sampling" | "done" }
   | { type: "start_reading"; reading_id: number }
   | { type: "keep_reading"; reading_id: number }
   | { type: "finish_reading"; reading_id: number }
@@ -267,6 +268,7 @@ export function validateOp(input: unknown): Op {
         note: optStr(o, "note", 500),
         slot: o.slot === undefined || o.slot === null ? undefined : oneOf(o, "slot", READING_SLOTS),
         shortlist: o.shortlist === true,
+        ...(o.state === undefined ? {} : { state: oneOf(o, "state", ["backlog", "sampling", "done"] as const) }),
       };
     case "start_reading":
     case "keep_reading":
@@ -710,11 +712,16 @@ const HANDLERS: { [K in Op["type"]]: (h: HandlerCtx, op: Extract<Op, { type: K }
       url: op.url ?? null,
       note: op.note ?? null,
       source: "user",
-      state: "backlog",
+      state: op.state ?? "backlog",
       slot: op.slot ?? null,
       shortlist: op.shortlist ? 1 : 0,
+      ...(op.state === "sampling" ? { started_at: iso(h.now) } : op.state === "done" ? { started_at: iso(h.now), ended_at: iso(h.now) } : {}),
     });
-    return { lane: "reading", refId: id, summary: `Added to the shelf: ${op.title}` };
+    const by = op.author ? ` (${op.author})` : "";
+    const summary = op.state === "sampling" ? `Added and started: ${op.title}${by}. Sampling it; say "keep" to keep it.`
+      : op.state === "done" ? `Added as finished: ${op.title}${by}`
+      : `Added to the shelf: ${op.title}`;
+    return { lane: "reading", refId: id, summary };
   },
 
   start_reading(h, op) {

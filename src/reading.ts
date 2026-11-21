@@ -111,7 +111,8 @@ export function renderShelf(db: Db, dayIndex: number): string {
 
 // ---------------------------------------------------------------- /book command
 
-export type BookCommand = { op: Record<string, unknown> } | { reply: string };
+/** `missing`: nothing on the shelf matched at all (so the book may simply not be there yet). */
+export type BookCommand = { op: Record<string, unknown> } | { reply: string; missing?: boolean };
 
 const USAGE =
   "Usage: <code>/book add Title | Author</code>\n" +
@@ -146,6 +147,13 @@ export function titleScore(title: string, ref: string): number {
   return 0;
 }
 
+/** 2 when every typed word is a word of the author's name. */
+function authorScore(author: string, ref: string): number {
+  const aw = words(author);
+  const rw = words(ref).filter((w) => !STOPWORDS.has(w));
+  return rw.length > 0 && rw.every((w) => aw.some((x) => sameWord(w, x))) ? 2 : 0;
+}
+
 /** Which states each action can apply to, so "pause DDIA" only considers what you're reading. */
 const ACTION_STATES: Record<string, string[]> = {
   start_reading: ["backlog", "queued", "paused", "dropped"],
@@ -159,7 +167,7 @@ const ACTION_STATES: Record<string, string[]> = {
  * Finds one book by id, or by title: substring, acronym ("DDIA") or all typed words ("100 page ml book").
  * Only books in a state the action can apply to are considered. Ambiguity is returned, never guessed.
  */
-function resolveBook(db: Db, ref: string, opType?: string): { id: number } | { reply: string } {
+function resolveBook(db: Db, ref: string, opType?: string): { id: number } | { reply: string; missing?: boolean } {
   const text = ref.trim().replace(/^#/, "");
   if (/^\d+$/.test(text)) {
     return db.all("SELECT 1 FROM reading_item WHERE id = ?", Number(text)).length > 0
@@ -169,9 +177,10 @@ function resolveBook(db: Db, ref: string, opType?: string): { id: number } | { r
   if (text === "") return { reply: USAGE };
 
   const allowed = opType ? ACTION_STATES[opType] : undefined;
-  const rows = db.all<{ id: number; title: string; state: string }>("SELECT id, title, state FROM reading_item ORDER BY (state = 'done'), id");
-  const scored = rows.map((r) => ({ ...r, score: titleScore(r.title, text) })).filter((r) => r.score > 0);
-  if (scored.length === 0) return { reply: `Nothing on the shelf matches "${esc(text)}".` };
+  const rows = db.all<{ id: number; title: string; author: string | null; state: string }>("SELECT id, title, author, state FROM reading_item ORDER BY (state = 'done'), id");
+  // A title word matches as before; an author's name ("bernstein") finds that author's books too.
+  const scored = rows.map((r) => ({ ...r, score: Math.max(titleScore(r.title, text), r.author ? authorScore(r.author, text) : 0) })).filter((r) => r.score > 0);
+  if (scored.length === 0) return { reply: `Nothing on the shelf matches "${esc(text)}". To add it, say <i>add &lt;title&gt; by &lt;author&gt;</i>.`, missing: true };
 
   const usable = allowed ? scored.filter((r) => allowed.includes(r.state)) : scored;
   if (usable.length === 0) {

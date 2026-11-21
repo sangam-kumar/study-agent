@@ -142,8 +142,9 @@ const EXTRACT_SCHEMAS: Record<Intent, JsonSchema> = {
   reading: S(
     {
       action: { type: "string", enum: [...READING_ACTIONS] },
-      ref: { type: "string", description: "part of the book/article title" },
-      author: { type: "string", description: "add only" },
+      ref: { type: "string", description: "part of the book/article TITLE, never the author's name" },
+      title: { type: "string", description: "the full title when the user named it (start/done/add), else empty" },
+      author: { type: "string", description: "the author when the user named one (add, or a book not on the shelf), else empty" },
       reason: { type: "string", description: "drop only" },
     },
     ["action", "ref"],
@@ -334,15 +335,21 @@ const LANE_HANDLERS: Record<Intent, (db: Db, nowMs: number) => { validate: (raw:
       return {
         action: oneOf(o, "action", READING_ACTIONS),
         ref: str(o, "ref", 300),
+        title: optStr(o, "title", 300),
         author: optStr(o, "author", 200),
         reason: optStr(o, "reason", 300),
       };
     },
-    map: (v: { action: string; ref: string; author?: string; reason?: string }): Outcome => {
+    map: (v: { action: string; ref: string; title?: string; author?: string; reason?: string }): Outcome => {
       // Always give drop a "|" so a multi-word title is not mistaken for "id + reason".
       const rest = v.action === "add" ? (v.author ? `${v.ref} | ${v.author}` : v.ref) : v.action === "drop" ? `${v.ref} | ${v.reason ?? ""}` : v.ref;
       const cmd = parseBookCommand(db, [v.action, rest]);
-      return "op" in cmd ? { kind: "ops", ops: [cmd.op] } : { kind: "reply", html: cmd.reply };
+      if ("op" in cmd) return { kind: "ops", ops: [cmd.op] };
+      // "I started reading <a book that is not on the shelf>": put it on the shelf in that state, nothing lost.
+      if (cmd.missing && v.title && (v.action === "start" || v.action === "done")) {
+        return { kind: "ops", ops: [{ type: "add_reading", title: v.title, ...(v.author ? { author: v.author } : {}), state: v.action === "start" ? "sampling" : "done" }] };
+      }
+      return { kind: "reply", html: cmd.reply };
     },
   }),
 

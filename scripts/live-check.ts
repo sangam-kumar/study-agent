@@ -89,6 +89,8 @@ const cases: Case[] = [
   { group: "reading", text: "drop sapiens, it's boring", expect: "drop_reading Sapiens + reason", check: isOp("drop_reading", { reading_id: bookId("Sapiens%"), reason: has("bor") }) },
   { group: "reading", text: "pause DDIA for now", expect: "hold_reading DDIA", check: isOp("hold_reading", { reading_id: ddia }) },
   { group: "reading", text: "add Deep Work by Cal Newport to my books", expect: "add_reading + author", check: isOp("add_reading", { title: has("deep work"), author: has("newport") }) },
+  { group: "reading", text: "I have started reading a splendid exchange by bernstein", expect: "add_reading A Splendid Exchange, sampling", check: (o) => op1(o).type === "add_reading" && op1(o).state === "sampling" && has("splendid")(op1(o).title) },
+  { group: "reading", text: "just finished reading Atomic Habits by James Clear", expect: "add_reading Atomic Habits, done", check: (o) => op1(o).type === "add_reading" && op1(o).state === "done" && has("atomic")(op1(o).title) },
   // reminders (now = Mon 10:00 IST)
   { group: "reminder", text: "remind me to play ball at 6:30 pm today", expect: "reminder today 18:30", check: (o) => o.kind === "reminder" && o.dueMs === istWallToMs(TODAY, "18:30") && /ball/i.test(o.text), workers: true },
   { group: "reminder", text: "remind me in 45 minutes to stretch", expect: "reminder in 45 min", check: (o) => o.kind === "reminder" && o.dueMs === nowMs + 45 * 60_000 },

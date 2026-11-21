@@ -47,8 +47,8 @@ start_date and end_date: YYYY-MM-DD, inclusive, from the calendar below. A singl
 
   reading: `Reading shelf. Extract one action on one book or article.
 action: add | start | keep | hold | done | drop.
-ref: a distinctive part of the title as the user said it, or the title for add. Use the shelf below to expand vague words ("the ML book").
-author: only for add. reason: only for drop, in the user's words.
+ref: a distinctive part of the TITLE as the user said it (never the author's name), or the title for add. Use the shelf below to expand vague words ("the ML book").
+title: the full title whenever the user names the book ("I started reading A Splendid Exchange by Bernstein" -> title "A Splendid Exchange"), so it can be added if it is not on the shelf yet. author: when the user names one. reason: only for drop, in the user's words.
 "finished", "read", "completed" = done. "pause", "later", "put on hold" = hold. "boring", "quit", "not for me" = drop.`,
 
   jot: `A jot about something being read. book: part of its title as the user said it, or empty for the book being read now.

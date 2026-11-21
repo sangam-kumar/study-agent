@@ -92,7 +92,7 @@ export class WorkersAiBackend implements InferBackend {
   private readonly run: AiRunner;
   private readonly model: string;
 
-  constructor(run: AiRunner, model = "@cf/meta/llama-3.3-70b-instruct") {
+  constructor(run: AiRunner, model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast") {
     this.run = run;
     this.model = model;
   }

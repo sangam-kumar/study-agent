@@ -18,7 +18,7 @@
 * **Primary LLM:** Google Gemini (Gemini 1.5 Flash / 2.0 Flash) via Google AI Studio API.
   * Free tier: 15 RPM, 1M tokens/min, 1,500 requests/day.
   * Superior reasoning, strict JSON structured schema output, and native audio processing.
-* **Secondary / Portfolio Fallback:** Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct` and `@cf/openai/whisper`).
+* **Secondary / Portfolio Fallback:** Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/whisper`).
 * **Design:** Clean LLM interface (`src/ai/provider.ts`) allowing runtime switching via environment variable (`LLM_PROVIDER=gemini` or `cloudflare`).
 
 ### 1.3 Audio Handling: Zero Storage Stream

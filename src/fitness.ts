@@ -12,7 +12,7 @@ import type { ExerciseRow } from "./exercises.ts";
 import { formatSet, parseExerciseLines } from "./sets.ts";
 import type { ExerciseKind, SetEntry } from "./sets.ts";
 import type { Op } from "./ops.ts";
-import { addDays, dateLabel, dayKey, weekStart, weekdayIndex } from "./time.ts";
+import { addDays, dateLabel, dayKey, dayNumber, weekStart, weekdayIndex } from "./time.ts";
 
 export type LogWorkoutOp = Extract<Op, { type: "log_workout" }>;
 
@@ -141,6 +141,65 @@ export function detectSplit(db: Db, groups: (string | null)[]): { ordinal: numbe
     } else if (score === bestScore && score > 0) tie = true;
   }
   return best && !tie ? best : null;
+}
+
+// ---------------------------------------------------------------- coverage
+
+const NEVER_DAYS = 21;
+const GROUPS = ["chest", "triceps", "back", "biceps", "shoulders", "legs"];
+
+/** Days since each muscle group was last lifted, before `date`. Groups never lifted are absent. */
+export function daysSinceTrained(db: Db, date: string): Record<string, number> {
+  const rows = db.all<{ g: string; d: string }>(
+    `SELECT c.muscle_group AS g, MAX(s.date) AS d
+       FROM session_exercise e
+       JOIN workout_session s ON s.id = e.session_id
+       JOIN exercise_catalog c ON c.id = e.exercise_id
+      WHERE s.kind = 'lift' AND s.date < ? AND e.status != 'skipped' AND c.muscle_group IS NOT NULL
+      GROUP BY c.muscle_group`,
+    date,
+  );
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.g] = dayNumber(date) - dayNumber(r.d);
+
+  // "Done with gym" without sets still means the planned split was trained that day.
+  const ticked = db.all<{ d: string; label: string }>(
+    `SELECT p.date AS d, r.label AS label
+       FROM plan_item p
+       JOIN rotation r ON r.lane = 'fitness' AND p.ref = 'rotation:fitness:' || r.ordinal
+      WHERE p.lane = 'fitness' AND p.status = 'done' AND p.date < ?
+        AND NOT EXISTS (SELECT 1 FROM workout_session s WHERE s.date = p.date AND s.kind = 'lift')`,
+    date,
+  );
+  for (const t of ticked) {
+    for (const g of GROUPS.filter((x) => t.label.toLowerCase().includes(x))) {
+      const days = dayNumber(date) - dayNumber(t.d);
+      if (out[g] === undefined || days < out[g]) out[g] = days;
+    }
+  }
+  return out;
+}
+
+/**
+ * The split to suggest for `date`: the rotation row whose muscle groups have gone longest untrained.
+ * Fed by what was logged (chat or import), never by a pointer, so a skipped week or a trainer's swap needs no repair.
+ */
+export function suggestSplit(db: Db, date: string): { ordinal: number; label: string } | null {
+  const rot = db.all<{ ordinal: number; label: string }>("SELECT ordinal, label FROM rotation WHERE lane = 'fitness' ORDER BY ordinal");
+  if (rot.length === 0) return null;
+  const since = daysSinceTrained(db, date);
+  let best = rot[0];
+  let bestScore = -1;
+  for (const r of rot) {
+    const label = r.label.toLowerCase();
+    const groups = GROUPS.filter((g) => label.includes(g));
+    const score = groups.reduce((a, g) => a + Math.min(NEVER_DAYS, since[g] ?? NEVER_DAYS), 0);
+    if (score > bestScore) {
+      best = r;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 // ------------------------------------------------------------------- weekly

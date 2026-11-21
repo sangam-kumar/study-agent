@@ -294,8 +294,14 @@ flowchart TD
 * **Check:** the walk-through at the end of the phase doc.
 
 ### Phase 18: Fitness coverage model [F1–F5]
-* **Phase Doc:** to be written at the start of the phase.
-- [ ] 18.x sub-steps defined in the phase doc.
+* **Phase Doc:** `docs/phase-18-fitness-coverage.md`
+* **Sub-steps:**
+  - [x] 18.1 Coverage replaces the rotation pointer: the suggested split is the most overdue muscle groups, from what was actually logged.
+  - [ ] 18.2 Activities: runs and CrossFit (`activity_log`, `log_activity`, `activity` intent); any activity completes the day's fitness slot.
+  - [ ] 18.3 `workout_plan` intent and `set_gym_focus`: "today's workout: …", "trainer says biceps only".
+  - [ ] 18.4 A day with no gym answers kindly (`lane` on done / skip / move).
+  - [ ] 18.5 `/help`, docs, backlog statuses.
+* **Check:** the walk-through at the end of the phase doc. Seeding the missed gym days and planning the coming weeks are separate (waiting on the user).
 
 ### Phase 19: Questions from data, reminder hygiene, contextual tips [Q1–Q4, N4, N6]
 * **Phase Doc:** to be written at the start of the phase.

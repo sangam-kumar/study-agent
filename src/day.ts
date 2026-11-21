@@ -10,7 +10,7 @@ import type { ChooseOption } from "./convo.ts";
 import { bedtimeFor, draftDay } from "./plan.ts";
 import type { DayKind, DraftDay, OverrideKind, Place, PlanInput, PlanReading, PlanUnit } from "./plan.ts";
 import { currentReading } from "./reading.ts";
-import { proteinBand, proteinFor, weeklyFitnessParts } from "./fitness.ts";
+import { proteinBand, proteinFor, suggestSplit, weeklyFitnessParts } from "./fitness.ts";
 import { eveningOpenLines, morningTaskLine } from "./reminders.ts";
 import { queryPlan } from "./seed.ts";
 import { addDays, dateLabel, dayNumber, weekStart, weekdayIndex } from "./time.ts";
@@ -106,14 +106,8 @@ export function gatherPlanInput(db: Db, date: string): PlanInput {
     .all<{ type: OverrideKind }>("SELECT type FROM override WHERE revoked_at IS NULL AND start_date <= ? AND end_date >= ?", date, date)
     .map((o) => o.type);
 
-  const rotCount = db.all<{ c: number }>("SELECT COUNT(*) AS c FROM rotation WHERE lane = 'fitness'")[0].c;
-  let rotation: PlanInput["rotation"] = null;
-  if (rotCount > 0) {
-    const want = Number(getConfig(db, "rotation.fitness", "1"));
-    const ordinal = Number.isInteger(want) && want >= 1 && want <= rotCount ? want : 1;
-    const label = db.all<{ label: string }>("SELECT label FROM rotation WHERE lane = 'fitness' AND ordinal = ?", ordinal)[0]?.label;
-    if (label) rotation = { ordinal, label };
-  }
+  // The suggested split comes from what was actually trained (coverage), not from a pointer.
+  const rotation: PlanInput["rotation"] = suggestSplit(db, date);
 
   const floor = db.all<{ floor: number | null }>(
     "SELECT floor FROM target WHERE lane = 'fitness' AND metric = 'lift_sessions' AND period = 'week'",

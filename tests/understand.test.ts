@@ -373,3 +373,14 @@ test("activity: a run becomes log_activity with only the numbers that were said"
   assert.deepEqual(cf, { kind: "ops", ops: [{ type: "log_activity", date: "2026-10-29", kind: "crossfit" }] });
   assert.equal((await run(db, model("activity", 0.9, { kind: "swim", distance_km: 0, duration_min: 0 }), "swam")).kind, "inbox");
 });
+
+test("workout_plan: what today is becomes set_gym_focus; only today to a week ahead is allowed", async () => {
+  const db = world();
+  const m = (fields: Record<string, unknown>) => model("workout_plan", 0.9, { focus: "Legs / Shoulders", activity: "lift", groups: ["legs", "shoulders"], ...fields });
+  assert.deepEqual(await run(db, m({}), "Today's workout\nLegs/Shoulders"),
+    { kind: "ops", ops: [{ type: "set_gym_focus", date: "2026-10-30", focus: "Legs / Shoulders", activity: "lift", groups: ["legs", "shoulders"] }] });
+  assert.deepEqual(await run(db, m({ focus: "5 km run", activity: "run", groups: [], date: "2026-10-31" }), "tomorrow is a 5k run"),
+    { kind: "ops", ops: [{ type: "set_gym_focus", date: "2026-10-31", focus: "5 km run", activity: "run" }] });
+  assert.equal((await run(db, m({ date: "2026-10-20" }), "x")).kind, "inbox", "not the past");
+  assert.equal((await run(db, m({ activity: "swim" }), "x")).kind, "inbox");
+});

@@ -224,6 +224,15 @@ const EXTRACT_SCHEMAS: Record<Intent, JsonSchema> = {
     ["kind", "ids", "name"],
   ),
   feedback: S({ kind: { type: "string", enum: ["bug", "idea", "other"] }, text: { type: "string" } }, ["kind", "text"]),
+  workout_plan: S(
+    {
+      focus: { type: "string", description: "short text: Legs / Shoulders, Biceps, 5 km run, CrossFit" },
+      activity: { type: "string", enum: ["lift", "run", "crossfit", "mobility"] },
+      groups: { type: "array", items: { type: "string", enum: ["chest", "triceps", "back", "biceps", "shoulders", "legs", "core"] } },
+      date: { type: "string", description: "YYYY-MM-DD only if another day was named, else empty" },
+    },
+    ["focus", "activity", "groups"],
+  ),
   activity: S(
     {
       kind: { type: "string", enum: ["run", "crossfit"] },
@@ -444,6 +453,24 @@ const LANE_HANDLERS: Record<Intent, (db: Db, nowMs: number) => { validate: (raw:
       return { kind: oneOf(o, "kind", ["affirm", "deny", "choose", "new", "name"] as const), ids, name: optStr(o, "name", 100) ?? "" };
     },
     map: (v: Answer): Outcome => ({ kind: "answer", answer: v, confidence: 1 }),
+  }),
+
+  workout_plan: (_db, nowMs) => ({
+    validate: (raw) => {
+      const o = asObj(raw);
+      const today = dayKey(nowMs);
+      const date = optStr(o, "date", 10) ?? today;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || date > addDays(today, 7)) throw new ValidationError("date must be today or within the next 7 days");
+      return {
+        focus: str(o, "focus", 80), date,
+        activity: oneOf(o, "activity", ["lift", "run", "crossfit", "mobility"] as const),
+        groups: Array.isArray(o.groups) ? o.groups.filter((g): g is string => typeof g === "string") : [],
+      };
+    },
+    map: (v: { focus: string; date: string; activity: "lift" | "run" | "crossfit" | "mobility"; groups: string[] }): Outcome => ({
+      kind: "ops",
+      ops: [{ type: "set_gym_focus", date: v.date, focus: v.focus, activity: v.activity, ...(v.groups.length ? { groups: v.groups } : {}) }],
+    }),
   }),
 
   activity: (_db, nowMs) => ({

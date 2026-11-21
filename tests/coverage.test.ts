@@ -125,3 +125,52 @@ test("log_activity rejects nonsense", () => {
   assert.throws(() => applyOp(db, { type: "log_activity", date: "2026-11-10", kind: "swim" as "run" }, { now }));
   assert.throws(() => applyOp(db, { type: "log_activity", date: "2026-11-10", kind: "run", distance_km: 999 }, { now }));
 });
+
+// ------------------------------------------------------------------ focus (18.3)
+
+test("the trainer changes today: the open gym item is retitled, and logging sets completes that same item", () => {
+  const db = world();
+  const day = "2026-11-10";
+  applyOp(db, { type: "add_item", date: day, lane: "fitness", title: "Gym: Chest / Triceps", ref: "rotation:fitness:1" }, { now });
+  const r = applyOp(db, { type: "set_gym_focus", date: day, focus: "Legs / Shoulders", activity: "lift", groups: ["legs", "shoulders"] }, { now });
+  assert.match(r.summary, /: Gym: Legs \/ Shoulders$/);
+  const [item] = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.deepEqual([item.title, item.ref, item.status], ["Gym: Legs / Shoulders", "rotation:fitness:3", "planned"]);
+
+  lift(db, day, LEGS, SHO);
+  const after = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.equal(after.length, 1, "no second item is added");
+  assert.deepEqual([after[0].title, after[0].status], ["Gym: Legs / Shoulders", "done"]);
+  assert.equal(suggestSplit(db, "2026-11-12")?.label, "Chest / Triceps", "tomorrow follows what was trained");
+
+  undoLast(db); // the log
+  undoLast(db); // the focus
+  const back = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.deepEqual([back[0].title, back[0].ref], ["Gym: Chest / Triceps", "rotation:fitness:1"]);
+});
+
+test("'biceps only' maps to the split with biceps; a focus with no groups falls back to the coverage suggestion", () => {
+  const db = world();
+  applyOp(db, { type: "set_gym_focus", date: "2026-11-10", focus: "Biceps", activity: "lift", groups: ["biceps"] }, { now });
+  assert.equal(loadItems(db, "2026-11-10").find((i) => i.lane === "fitness")?.ref, "rotation:fitness:2");
+  lift(db, "2026-11-09", CHEST, TRI);
+  applyOp(db, { type: "set_gym_focus", date: "2026-11-11", focus: "Whatever the trainer says", activity: "lift" }, { now });
+  assert.equal(loadItems(db, "2026-11-11").find((i) => i.lane === "fitness")?.ref, "rotation:fitness:2", "chest/triceps were just trained");
+});
+
+test("a planned run: added when there is no item, completed by the activity log, not counted as a split", () => {
+  const db = world();
+  const day = "2026-11-11";
+  applyOp(db, { type: "set_gym_focus", date: day, focus: "5 km run", activity: "run" }, { now });
+  const [planned] = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.deepEqual([planned.title, planned.ref, planned.status], ["5 km run", "activity:run", "planned"]);
+  applyOp(db, { type: "log_activity", date: day, kind: "run", distance_km: 5, duration_min: 30 }, { now });
+  const done = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.deepEqual(done.map((i) => [i.title, i.status]), [["Run 5 km in 30 min (6:00/km)", "done"]]);
+});
+
+test("set_gym_focus rejects an unknown activity and an empty focus", () => {
+  const db = world();
+  assert.throws(() => applyOp(db, { type: "set_gym_focus", date: "2026-11-10", focus: "x", activity: "swim" as "lift" }, { now }));
+  assert.throws(() => applyOp(db, { type: "set_gym_focus", date: "2026-11-10", focus: "", activity: "lift" }, { now }));
+});

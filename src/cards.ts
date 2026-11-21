@@ -9,8 +9,8 @@ If the message is unclear, lower your confidence instead of guessing.
 A short reply (ok, yes, both, the second one, done, no) answers the "Replying to" message if there is one, otherwise the latest bot message under "Recent", otherwise the open question. Use that context; do not treat such a reply as unclear.
 Be brief.`;
 
-export type Intent = "plan" | "override" | "reading" | "jot" | "progress" | "study_done" | "reminder" | "note" | "workout" | "workout_edit" | "metric" | "answer" | "status" | "office" | "feedback" | "activity" | "snooze" | "chat";
-export const INTENTS: readonly Intent[] = ["plan", "override", "reading", "jot", "progress", "study_done", "reminder", "note", "workout", "workout_edit", "metric", "answer", "status", "office", "feedback", "activity", "snooze", "chat"];
+export type Intent = "plan" | "override" | "reading" | "jot" | "progress" | "study_done" | "reminder" | "note" | "workout" | "workout_edit" | "metric" | "answer" | "status" | "office" | "feedback" | "activity" | "workout_plan" | "snooze" | "chat";
+export const INTENTS: readonly Intent[] = ["plan", "override", "reading", "jot", "progress", "study_done", "reminder", "note", "workout", "workout_edit", "metric", "answer", "status", "office", "feedback", "activity", "workout_plan", "snooze", "chat"];
 
 export const CLASSIFY_CARD = `Classify the message into exactly one intent:
 - plan: mark an item of today's or tomorrow's plan done or skipped, add a task to a day, or move an item to another day ("done with gym", "skip reading today", "add call mom tomorrow", "move DSA to Saturday").
@@ -26,11 +26,12 @@ export const CLASSIFY_CARD = `Classify the message into exactly one intent:
 - workout_edit: fix one thing already logged: rename an exercise, change one set, or remove an exercise ("face full should be face pull", "set 2 of bench was 10 reps", "remove calves", "that wasn't squats, it was leg press").
 - metric: protein. Adding some ("protein 26", "had 30 g protein", "whey", "two scoops of whey", "soy chunks"), giving the day's total ("protein total 90"), or changing what a named amount is ("whey is 30 g now"). Not an exercise log.
 - answer: a short reply to something the bot just said or asked: "ok", "yes", "no", "both", "the second one", "neither", or a name offered as the answer ("face pull"). Use the Conversation block to see what it answers.
+- workout_plan: what today's (or a coming day's) fitness session is, said before or without any sets: "today's workout: legs and shoulders", "trainer says biceps only", "doing a 5 km run today", "tomorrow is CrossFit". Be confident about it: it is not unclear and not chat.
 - activity: a run, jog or CrossFit session that happened ("5 km run in 32 minutes", "did CrossFit today", "went for a jog"). Lifting with sets is workout.
 - status: going to bed or waking up ("good night", "sleeping", "gn", "off to bed", "up", "good morning", "gm").
 - office: which weekdays you are in the office this week ("office tue thu", "in the office Monday and Wednesday", "working from home all week").
 - snooze: pause the agent's messages for a while.
-- chat: anything else, including questions and small talk, and saying what you are about to train when the message has no sets, reps or weights at all ("today's workout: legs/shoulders"). Be confident about that last kind: it is chat, not unclear.
+- chat: anything else, including questions and small talk.
 Give a confidence from 0 to 1.`;
 
 export const LANE_CARDS: Record<Intent, string> = {
@@ -88,6 +89,8 @@ Presets and today's total are listed below. date: only when a past day was named
 
   answer: `A reply to the bot. kind: affirm (ok, yes, sure, looks good, lock it) | deny (no, neither, never mind, leave it) | choose (picks from the numbered options of the open question: ids = their numbers, "both" or "all" = every number, "the second" = [2]) | new (keep what I said as a new exercise) | name (offers a name as the answer: put it in name).
 ids: only for choose, else empty. name: only for name, else empty.`,
+
+  workout_plan: `Today's fitness session as the user states it. focus: short text ("Legs / Shoulders", "Biceps", "5 km run", "CrossFit"). activity: lift, run, crossfit or mobility. groups: for a lift, the muscle groups named, each one of chest, triceps, back, biceps, shoulders, legs, core (empty if none). date: only when another day was named ("tomorrow", "Friday"), else empty.`,
 
   activity: `kind: run (run, jog) or crossfit. distance_km: kilometres if said (miles x 1.6), else 0. duration_min: minutes if said (an hour = 60), else 0. date: only when a past day was named, else empty. notes: anything else said, short.`,
 

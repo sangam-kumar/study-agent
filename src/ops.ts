@@ -9,7 +9,8 @@ import { lastInsertId } from "./db/db.ts";
 import type { Db, SqlValue } from "./db/db.ts";
 import { displayName, loadCatalog, matchExercise, suggestExercise } from "./exercises.ts";
 import type { ExerciseRow } from "./exercises.ts";
-import { describeActivity, findSessionExercise, loadSession, proteinChange, sessionShape } from "./fitness.ts";
+import { describeActivity, detectSplit, findSessionExercise, loadSession, proteinChange, sessionShape, suggestSplit } from "./fitness.ts";
+import { dateLabel, dayKey } from "./time.ts";
 import { formatSet } from "./sets.ts";
 import type { SetKind } from "./sets.ts";
 
@@ -25,6 +26,7 @@ const MAX_NOTE_TTL_DAYS = 30;
 
 export const SET_KINDS = ["warmup", "working", "drop", "failure"] as const;
 export const METRICS = ["protein_g"] as const;
+export const GYM_GROUPS = ["chest", "triceps", "back", "biceps", "shoulders", "legs", "core"];
 export const JOT_KINDS = ["point", "quote", "question", "connection", "todo"] as const;
 
 export type Lane = (typeof LANES)[number];
@@ -54,6 +56,8 @@ export type Op =
   /** A message about the agent itself (bug, idea, request): kept, listed by /feedback, written to the daily note. */
   /** A run or a CrossFit session. Completes the day's fitness slot; does not change muscle-group coverage. */
   | { type: "log_activity"; date: string; kind: "run" | "crossfit"; distance_km?: number; duration_min?: number; notes?: string }
+  /** What the day's fitness session is (the trainer changed it, or you decided). Retitles the open item, or adds one. */
+  | { type: "set_gym_focus"; date: string; focus: string; activity: "lift" | "run" | "crossfit" | "mobility"; groups?: string[] }
   | { type: "add_feedback"; date: string; kind: "bug" | "idea" | "other"; text: string }
   | { type: "set_feedback_status"; feedback_id: number; status: "open" | "done" }
   | { type: "advance_pointer"; list_id: string; to_ordinal?: number }
@@ -222,6 +226,13 @@ export function validateOp(input: unknown): Op {
       return {
         type: "log_activity", date: date(o, "date"), kind: oneOf(o, "kind", ["run", "crossfit"] as const),
         ...(km !== null ? { distance_km: km } : {}), ...(min !== null ? { duration_min: min } : {}), ...(notes ? { notes } : {}),
+      };
+    }
+    case "set_gym_focus": {
+      const groups = Array.isArray(o.groups) ? o.groups.filter((g): g is string => typeof g === "string" && GYM_GROUPS.includes(g)) : [];
+      return {
+        type: "set_gym_focus", date: date(o, "date"), focus: str(o, "focus", 80),
+        activity: oneOf(o, "activity", ["lift", "run", "crossfit", "mobility"] as const), ...(groups.length ? { groups } : {}),
       };
     }
     case "add_feedback":
@@ -650,6 +661,23 @@ const HANDLERS: { [K in Op["type"]]: (h: HandlerCtx, op: Extract<Op, { type: K }
     const label = describeActivity(op.kind, op.distance_km, op.duration_min);
     completeFitnessSlot(h, op.date, label, `activity:${op.kind}`);
     return { lane: "fitness", refId: op.date, summary: label };
+  },
+
+  set_gym_focus(h, op) {
+    const items = h.db.all<Row>("SELECT * FROM plan_item WHERE date = ? AND lane = 'fitness' ORDER BY id", op.date);
+    const isOpen = (i: Row) => i.status === "planned" || i.status === "skipped";
+    const lift = op.activity === "lift";
+    const title = lift ? `Gym: ${op.focus}` : op.focus;
+    // A lift keeps a rotation ref so logging sets finds and completes this item; the split follows the groups named, else coverage.
+    const split = lift ? (detectSplit(h.db, op.groups ?? []) ?? suggestSplit(h.db, op.date)) : null;
+    const ref = lift ? (split ? `rotation:fitness:${split.ordinal}` : null) : op.activity === "mobility" ? null : `activity:${op.activity}`;
+    const target = op.activity === "mobility"
+      ? items.find((i) => isOpen(i) && /^mobility/i.test(i.title as string))
+      : items.find((i) => isOpen(i) && !/^mobility/i.test(i.title as string));
+    touchDay(h, op.date);
+    if (target) h.rec.update("plan_item", target.id as number, { title, ref });
+    else h.rec.insert("plan_item", { date: op.date, lane: "fitness", title, ref, source: "user", status: "planned" });
+    return { lane: "fitness", refId: op.date, summary: `${op.date === dayKey(h.now.getTime()) ? "Today" : dateLabel(op.date)}: ${title}` };
   },
 
   add_feedback(h, op) {

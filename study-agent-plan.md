@@ -297,7 +297,7 @@ flowchart TD
 * **Phase Doc:** `docs/phase-18-fitness-coverage.md`
 * **Sub-steps:**
   - [x] 18.1 Coverage replaces the rotation pointer: the suggested split is the most overdue muscle groups, from what was actually logged.
-  - [ ] 18.2 Activities: runs and CrossFit (`activity_log`, `log_activity`, `activity` intent); any activity completes the day's fitness slot.
+  - [x] 18.2 Activities: runs and CrossFit (`activity_log`, `log_activity`, `activity` intent); any activity completes the day's fitness slot.
   - [ ] 18.3 `workout_plan` intent and `set_gym_focus`: "today's workout: …", "trainer says biceps only".
   - [ ] 18.4 A day with no gym answers kindly (`lane` on done / skip / move).
   - [ ] 18.5 `/help`, docs, backlog statuses.

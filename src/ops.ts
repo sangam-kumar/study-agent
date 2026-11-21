@@ -9,7 +9,7 @@ import { lastInsertId } from "./db/db.ts";
 import type { Db, SqlValue } from "./db/db.ts";
 import { displayName, loadCatalog, matchExercise, suggestExercise } from "./exercises.ts";
 import type { ExerciseRow } from "./exercises.ts";
-import { findSessionExercise, loadSession, proteinChange, sessionShape } from "./fitness.ts";
+import { describeActivity, findSessionExercise, loadSession, proteinChange, sessionShape } from "./fitness.ts";
 import { formatSet } from "./sets.ts";
 import type { SetKind } from "./sets.ts";
 
@@ -52,6 +52,8 @@ export type Op =
   | { type: "add_note"; lane?: Lane; text: string; ttl_days: number }
   | { type: "resolve_note"; note_id: number }
   /** A message about the agent itself (bug, idea, request): kept, listed by /feedback, written to the daily note. */
+  /** A run or a CrossFit session. Completes the day's fitness slot; does not change muscle-group coverage. */
+  | { type: "log_activity"; date: string; kind: "run" | "crossfit"; distance_km?: number; duration_min?: number; notes?: string }
   | { type: "add_feedback"; date: string; kind: "bug" | "idea" | "other"; text: string }
   | { type: "set_feedback_status"; feedback_id: number; status: "open" | "done" }
   | { type: "advance_pointer"; list_id: string; to_ordinal?: number }
@@ -213,6 +215,15 @@ export function validateOp(input: unknown): Op {
       };
     case "resolve_note":
       return { type: "resolve_note", note_id: int(o, "note_id", 1) };
+    case "log_activity": {
+      const km = optNum(o, "distance_km", 0.1, 300);
+      const min = optNum(o, "duration_min", 1, 900);
+      const notes = optStr(o, "notes", 300);
+      return {
+        type: "log_activity", date: date(o, "date"), kind: oneOf(o, "kind", ["run", "crossfit"] as const),
+        ...(km !== null ? { distance_km: km } : {}), ...(min !== null ? { duration_min: min } : {}), ...(notes ? { notes } : {}),
+      };
+    }
     case "add_feedback":
       return { type: "add_feedback", date: date(o, "date"), kind: oneOf(o, "kind", ["bug", "idea", "other"] as const), text: str(o, "text", 1000) };
     case "set_feedback_status":
@@ -506,6 +517,24 @@ function completeWorkoutItem(h: HandlerCtx, day: string, kind: "lift" | "mobilit
   completeSource(h, h.rec.get("plan_item", id)!);
 }
 
+/**
+ * Any fitness activity completes the day's fitness slot: an open gym item is ticked and renamed to what happened;
+ * with no item, a done one is added so the week counts it. Nothing is owed and nothing asks again.
+ */
+function completeFitnessSlot(h: HandlerCtx, day: string, title: string, ref: string): void {
+  const items = h.db.all<Row>("SELECT * FROM plan_item WHERE date = ? AND lane = 'fitness' ORDER BY id", day);
+  const open = items.find((i) => (i.status === "planned" || i.status === "skipped") && !/^mobility/i.test(i.title as string));
+  if (open) {
+    // The ref changes too, so the split that was planned is not counted as trained.
+    h.rec.update("plan_item", open.id as number, { title, status: "done", ref });
+    touchDay(h, day);
+    return;
+  }
+  if (items.some((i) => i.status === "done")) return;
+  touchDay(h, day);
+  h.rec.insert("plan_item", { date: day, lane: "fitness", title, ref, source: "user", status: "done" });
+}
+
 const HANDLERS: { [K in Op["type"]]: (h: HandlerCtx, op: Extract<Op, { type: K }>) => HandlerResult } = {
   add_item(h, op) {
     if (op.unit_id !== undefined && !h.rec.get("unit", op.unit_id)) throw new OpError(`unit ${op.unit_id} not found`);
@@ -612,6 +641,15 @@ const HANDLERS: { [K in Op["type"]]: (h: HandlerCtx, op: Extract<Op, { type: K }
     else h.rec.insert("pointer", { list_id: op.list_id, ordinal: target, updated_at: iso(h.now) }, "list_id");
     const finished = target === count + 1;
     return { lane: "study", refId: op.list_id, summary: finished ? `${op.list_id}: finished` : `${op.list_id}: now at ${target}/${count}` };
+  },
+
+  log_activity(h, op) {
+    h.rec.insert("activity_log", {
+      date: op.date, kind: op.kind, distance_km: op.distance_km ?? null, duration_min: op.duration_min ?? null, notes: op.notes ?? null, ts: iso(h.now),
+    });
+    const label = describeActivity(op.kind, op.distance_km, op.duration_min);
+    completeFitnessSlot(h, op.date, label, `activity:${op.kind}`);
+    return { lane: "fitness", refId: op.date, summary: label };
   },
 
   add_feedback(h, op) {

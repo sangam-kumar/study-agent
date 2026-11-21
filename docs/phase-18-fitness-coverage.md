@@ -50,7 +50,7 @@
 Each ends with typecheck, test typecheck and tests green, and its own commit.
 
 - [x] **18.1 Coverage.** `lastTrained`, `suggestSplit`, `gatherPlanInput` switched; tests (never trained, legs overdue, trainer swap, imported history, ties).
-- [ ] **18.2 Activities.** Migration 11 `activity_log`, `log_activity` op, `activity` intent, completes the day's slot, `/gym` and weekly lines; tests and live-check.
+- [x] **18.2 Activities.** Migration 11 `activity_log`, `log_activity` op, `activity` intent, completes the day's slot, `/gym` and weekly lines; tests and live-check.
 - [ ] **18.3 Focus.** `workout_plan` intent and `set_gym_focus`; replaces the announce chat rule; tests and live-check.
 - [ ] **18.4 No-gym day.** `lane` on done / skip / move, friendly reply; tests and live-check.
 - [ ] **18.5 Docs.** `/help`, this doc, plan, backlog (F1–F5).

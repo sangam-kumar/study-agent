@@ -188,6 +188,11 @@ const cases: Case[] = [
   { group: "feedback", text: "note for the dev: the evening message came twice", expect: "feedback (bug or other)", check: (o) => op1(o).type === "add_feedback" },
   { group: "feedback", text: "it would be nice if you showed my protein in the weekly summary", expect: "feedback idea", check: (o) => op1(o).type === "add_feedback" },
   { group: "feedback", text: "my left shoulder is sore, go easy on pressing this week", expect: "a note about me, not feedback", check: isOp("add_note") },
+  // activities (Phase 18)
+  { group: "activity", text: "5 km run in 32 minutes", expect: "run 5 km 32 min", check: isOp("log_activity", { kind: "run", distance_km: 5, duration_min: 32 }) },
+  { group: "activity", text: "did crossfit today, about an hour", expect: "crossfit 60 min", check: isOp("log_activity", { kind: "crossfit", duration_min: 60 }) },
+  { group: "activity", text: "went for a jog", expect: "run, no numbers", check: isOp("log_activity", { kind: "run" }) },
+  { group: "activity", text: "ran 3 miles yesterday", expect: "run ~4.8 km, yesterday", check: (o) => op1(o).type === "log_activity" && op1(o).kind === "run" && op1(o).date === "2026-11-01" && Number(op1(o).distance_km) > 4.5 },
   { group: "snooze", text: "pause your messages for 3 hours, I'm in a meeting", expect: "snooze 3h", check: (o) => o.kind === "snooze" && o.hours === 3 },
   { group: "chat", text: "hey how's it going", expect: "a reply, nothing changed", check: (o) => o.kind === "reply" },
   { group: "chat", text: "Today's workout\nLegs/Shoulders", expect: "a reply asking for the sets, not the inbox", check: (o) => o.kind === "reply" && /set/i.test(o.html) },

@@ -13,7 +13,7 @@ import { addDays, calendarDate, dateLabel, dayKey } from "./time.ts";
 const clip = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Intent -> the event lane whose recent history is worth showing. */
-const EVENT_LANE: Partial<Record<Intent, string>> = { reading: "reading", jot: "reading", progress: "reading", study_done: "study", workout: "fitness", workout_edit: "fitness" };
+const EVENT_LANE: Partial<Record<Intent, string>> = { reading: "reading", jot: "reading", progress: "reading", study_done: "study", workout: "fitness", workout_edit: "fitness", activity: "fitness" };
 
 export function buildSnapshot(db: Db, intent: Intent, nowMs: number): string {
   const lines: string[] = [`Now: ${istNowLabel(nowMs)}.`];
@@ -61,6 +61,10 @@ export function buildSnapshot(db: Db, intent: Intent, nowMs: number): string {
       "SELECT title FROM reading_item WHERE shortlist = 1 AND state NOT IN ('done','dropped') ORDER BY slot, ordinal LIMIT 14",
     );
     if (shortlist.length > 0) lines.push(`Shortlist: ${shortlist.map((s) => clip(s.title, 45)).join("; ")}.`);
+  }
+
+  if (intent === "activity") {
+    lines.push(`Calendar: today ${dateLabel(today)} = ${today}; yesterday = ${addDays(today, -1)}.`);
   }
 
   if (intent === "metric") {

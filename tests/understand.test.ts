@@ -364,3 +364,12 @@ test("feedback: a message about the agent becomes an add_feedback op for today",
   assert.equal((await run(db, model("feedback", 0.9, { kind: "rant", text: "x" }), "x")).kind, "inbox");
   assert.equal((await run(db, model("feedback", 0.9, { kind: "idea", text: "" }), "idea:")).kind, "inbox", "empty feedback is not saved");
 });
+
+test("activity: a run becomes log_activity with only the numbers that were said", async () => {
+  const db = world();
+  const run5 = await run(db, model("activity", 0.9, { kind: "run", distance_km: 5, duration_min: 32, notes: "" }), "5 km run in 32 minutes");
+  assert.deepEqual(run5, { kind: "ops", ops: [{ type: "log_activity", date: "2026-10-30", kind: "run", distance_km: 5, duration_min: 32 }] });
+  const cf = await run(db, model("activity", 0.9, { kind: "crossfit", distance_km: 0, duration_min: 0, date: "2026-10-29" }), "did crossfit yesterday");
+  assert.deepEqual(cf, { kind: "ops", ops: [{ type: "log_activity", date: "2026-10-29", kind: "crossfit" }] });
+  assert.equal((await run(db, model("activity", 0.9, { kind: "swim", distance_km: 0, duration_min: 0 }), "swam")).kind, "inbox");
+});

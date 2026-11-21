@@ -338,6 +338,19 @@ CREATE TABLE IF NOT EXISTS feedback (
 CREATE INDEX IF NOT EXISTS idx_feedback_date ON feedback(date, id);
 `;
 
+const V11_SQL = `
+CREATE TABLE IF NOT EXISTS activity_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('run','crossfit')),
+  distance_km REAL,
+  duration_min REAL,
+  notes TEXT,
+  ts TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_activity_date ON activity_log(date, id);
+`;
+
 export interface Migration {
   version: number;
   name: string;
@@ -357,6 +370,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 8, name: "jots and reading progress", sql: V8_SQL },
   { version: 9, name: "chat log: both sides of the conversation", sql: V9_SQL },
   { version: 10, name: "protein entries and agent feedback", sql: V10_SQL },
+  { version: 11, name: "runs and CrossFit", sql: V11_SQL },
 ];
 
 /** Apply any migration not yet recorded. Safe on a database that predates schema_migrations. */

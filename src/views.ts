@@ -283,6 +283,19 @@ export const VIEWS: Record<string, ViewDef> = {
     },
   },
 
+  activities: {
+    description: "Runs and CrossFit sessions: distance, duration, notes (default: the last 30 days).",
+    params: ["from", "to"],
+    defaultDays: 30,
+    columns: ["id", "date", "kind", "distance_km", "duration_min", "notes", "ts"],
+    run(c) {
+      return c.db.all<ViewRow>(
+        "SELECT id, date, kind, distance_km, duration_min, notes, ts FROM activity_log WHERE date >= ? AND date <= ? ORDER BY date DESC, id DESC LIMIT ?",
+        c.p.from, c.p.to, c.take,
+      );
+    },
+  },
+
   feedback: {
     description: "Messages about the agent itself (bugs, ideas, requests) and whether they are open or done.",
     params: ["from", "to"],

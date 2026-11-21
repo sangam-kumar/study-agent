@@ -69,3 +69,59 @@ test("a mobility session or a day being planned does not count as lifting", () =
   assert.deepEqual(daysSinceTrained(db, "2026-11-16"), {}, "only days before the planned date count");
   assert.equal(suggestSplit(db, "2026-11-16")?.label, "Chest / Triceps");
 });
+
+// ------------------------------------------------------------------ activities (18.2)
+
+import { describeActivity, renderGymWeek, weekFitness } from "../src/fitness.ts";
+import { loadItems } from "../src/day.ts";
+import { undoLast } from "../src/ops.ts";
+
+test("describeActivity: distance, time and pace only when they are known", () => {
+  assert.equal(describeActivity("run", 5, 32), "Run 5 km in 32 min (6:24/km)");
+  assert.equal(describeActivity("run", 5.04, null), "Run 5 km");
+  assert.equal(describeActivity("run", null, 20), "Run 20 min");
+  assert.equal(describeActivity("run", null, null), "Run");
+  assert.equal(describeActivity("crossfit", null, 55), "CrossFit 55 min");
+});
+
+test("a run completes the day's open gym item, renames it, and does not count the split as trained", () => {
+  const db = world();
+  const day = "2026-11-10";
+  applyOp(db, { type: "add_item", date: day, lane: "fitness", title: "Gym: Chest / Triceps", ref: "rotation:fitness:1" }, { now });
+  const r = applyOp(db, { type: "log_activity", date: day, kind: "run", distance_km: 5, duration_min: 32 }, { now });
+  assert.equal(r.summary, "Run 5 km in 32 min (6:24/km)");
+  const items = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.deepEqual(items.map((i) => [i.title, i.status]), [["Run 5 km in 32 min (6:24/km)", "done"]]);
+  assert.equal(suggestSplit(db, "2026-11-12")?.label, "Chest / Triceps", "a run does not make chest recent");
+
+  undoLast(db);
+  const back = loadItems(db, day).filter((i) => i.lane === "fitness");
+  assert.deepEqual(back.map((i) => [i.title, i.status]), [["Gym: Chest / Triceps", "planned"]]);
+  assert.equal(db.all("SELECT 1 FROM activity_log").length, 0);
+});
+
+test("with no gym item a done one is added; a second activity the same day adds nothing more to the plan", () => {
+  const db = world();
+  const day = "2026-11-10";
+  applyOp(db, { type: "log_activity", date: day, kind: "crossfit", duration_min: 55 }, { now });
+  applyOp(db, { type: "log_activity", date: day, kind: "run", distance_km: 3 }, { now });
+  assert.deepEqual(loadItems(db, day).filter((i) => i.lane === "fitness").map((i) => i.title), ["CrossFit 55 min"]);
+  assert.equal(db.all("SELECT 1 FROM activity_log WHERE date = ?", day).length, 2, "both are recorded");
+});
+
+test("a run and a lift on the same day both count; the week shows runs and CrossFit", () => {
+  const db = world();
+  lift(db, "2026-11-10", CHEST, TRI);
+  applyOp(db, { type: "log_activity", date: "2026-11-10", kind: "run", distance_km: 5, duration_min: 30 }, { now });
+  applyOp(db, { type: "log_activity", date: "2026-11-12", kind: "run", distance_km: 3.5 }, { now });
+  applyOp(db, { type: "log_activity", date: "2026-11-14", kind: "crossfit", duration_min: 60 }, { now });
+  const w = weekFitness(db, "2026-11-15");
+  assert.deepEqual([w.runs, w.runKm, w.crossfit], [2, 8.5, 1]);
+  assert.match(renderGymWeek(db, "2026-11-15"), /Runs: <b>2<\/b> \(8\.5 km\) · CrossFit: <b>1<\/b>/);
+});
+
+test("log_activity rejects nonsense", () => {
+  const db = world();
+  assert.throws(() => applyOp(db, { type: "log_activity", date: "2026-11-10", kind: "swim" as "run" }, { now }));
+  assert.throws(() => applyOp(db, { type: "log_activity", date: "2026-11-10", kind: "run", distance_km: 999 }, { now }));
+});

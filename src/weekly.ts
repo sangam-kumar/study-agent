@@ -69,6 +69,8 @@ export function weeklyLines(db: Db, sunday: string): string[] {
   const mob = w.target("mobility_sessions");
   const pro = w.target("protein_g_avg");
   const fit = [`lifts ${w.lifts}/${lift.goal ?? 3}`, `mobility ${w.mobility}/${mob.goal ?? 2}`];
+  if (w.runs) fit.push(`runs ${w.runs}${w.runKm ? ` (${Math.round(w.runKm * 10) / 10} km)` : ""}`);
+  if (w.crossfit) fit.push(`CrossFit ${w.crossfit}`);
   if (w.proteinAvg !== null) fit.push(`protein ${Math.round(w.proteinAvg)} g a day over ${w.proteinDays} day${w.proteinDays === 1 ? "" : "s"} (aim ${pro.goal ?? 120})`);
   lines.push(`🏋️ ${fit.join(" · ")}`);
 

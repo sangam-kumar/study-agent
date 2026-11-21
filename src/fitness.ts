@@ -207,6 +207,9 @@ export function suggestSplit(db: Db, date: string): { ordinal: number; label: st
 export interface WeekFitness {
   lifts: number;
   mobility: number;
+  runs: number;
+  runKm: number;
+  crossfit: number;
   proteinAvg: number | null;
   proteinDays: number;
   target: (metric: string) => { floor: number | null; goal: number | null };
@@ -221,6 +224,10 @@ export function weekFitness(db: Db, date: string): WeekFitness {
   const p = db.all<{ avg: number | null; n: number }>(
     "SELECT AVG(value) AS avg, COUNT(*) AS n FROM metric_log WHERE metric = 'protein_g' AND date >= ? AND date <= ?", from, date,
   )[0];
+  const acts = db.all<{ kind: string; c: number; km: number | null }>(
+    "SELECT kind, COUNT(*) AS c, SUM(distance_km) AS km FROM activity_log WHERE date >= ? AND date <= ? GROUP BY kind", from, date,
+  );
+  const run = acts.find((a) => a.kind === "run");
   return {
     // A lift counts when it is logged or ticked off in the plan ("done with gym" without sets).
     lifts: Math.max(
@@ -230,6 +237,9 @@ export function weekFitness(db: Db, date: string): WeekFitness {
       )[0].c,
     ),
     mobility: c("mobility"),
+    runs: run?.c ?? 0,
+    runKm: run?.km ?? 0,
+    crossfit: acts.find((a) => a.kind === "crossfit")?.c ?? 0,
     proteinAvg: p.n > 0 ? p.avg : null,
     proteinDays: p.n,
     target: (metric) =>
@@ -318,6 +328,19 @@ export function proteinEntries(db: Db, date: string): { label: string; grams: nu
   return rows;
 }
 
+/** "Run 5 km in 32 min (6:24/km)", "CrossFit 55 min". */
+export function describeActivity(kind: "run" | "crossfit", km?: number | null, min?: number | null): string {
+  const name = kind === "run" ? "Run" : "CrossFit";
+  const dist = km ? ` ${Math.round(km * 10) / 10} km` : "";
+  const time = min ? ` ${kind === "run" && km ? "in " : ""}${Math.round(min)} min` : "";
+  let pace = "";
+  if (kind === "run" && km && min) {
+    const per = min / km;
+    pace = ` (${Math.floor(per)}:${String(Math.round((per % 1) * 60)).padStart(2, "0")}/km)`;
+  }
+  return `${name}${dist}${time}${pace}`.trim();
+}
+
 /** /gym: the week against targets, then today's (or the latest) session. */
 export function renderGymWeek(db: Db, today: string): string {
   const w = weekFitness(db, today);
@@ -328,6 +351,7 @@ export function renderGymWeek(db: Db, today: string): string {
     `🏋️ <b>This week</b> (from ${dateLabel(weekStart(today))})`,
     `• Lifts: <b>${w.lifts}</b> (aim ${lift.goal ?? 3}, at least ${lift.floor ?? 2})`,
     `• Mobility: <b>${w.mobility}</b> (aim ${mob.goal ?? 2}, at least ${mob.floor ?? 1})`,
+    ...(w.runs || w.crossfit ? [`• ${[w.runs ? `Runs: <b>${w.runs}</b>${w.runKm ? ` (${Math.round(w.runKm * 10) / 10} km)` : ""}` : "", w.crossfit ? `CrossFit: <b>${w.crossfit}</b>` : ""].filter(Boolean).join(" · ")}`] : []),
     `• Protein: ${w.proteinAvg === null ? "nothing logged" : `<b>${Math.round(w.proteinAvg)} g</b> a day over ${w.proteinDays} day${w.proteinDays === 1 ? "" : "s"}`} (aim ${pro.goal ?? 120}, at least ${pro.floor ?? 90})`,
   ];
   const last = db.all<{ date: string }>("SELECT date FROM workout_session WHERE date <= ? ORDER BY date DESC LIMIT 1", today)[0];

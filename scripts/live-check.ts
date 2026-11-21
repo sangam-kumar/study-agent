@@ -200,6 +200,14 @@ const cases: Case[] = [
   { group: "workout_plan", text: "tomorrow is crossfit", expect: "set_gym_focus crossfit, tomorrow", check: isOp("set_gym_focus", { activity: "crossfit", date: "2026-11-03" }) },
   // no-gym day (Phase 18): tomorrow (Tue) has no gym item in the live-check week
   { group: "plan", text: "skipping the gym tomorrow", expect: "a kind reply or skip of the mobility item, never inbox", check: (o) => (o.kind === "reply" && /No gym is planned|already/.test(o.html)) || (o.kind === "ops" && op1(o).type === "set_item_status") },
+  // questions about your own data (Phase 19)
+  { group: "question", text: "what's my status for today", expect: "question status", check: (o) => o.kind === "question" && o.topic === "status" },
+  { group: "question", text: "what's the workout log for today", expect: "question gym, day", check: (o) => o.kind === "question" && o.topic === "gym" && o.scope === "day" },
+  { group: "question", text: "how's my protein looking", expect: "question protein", check: (o) => o.kind === "question" && o.topic === "protein" },
+  { group: "question", text: "sleep log", expect: "question sleep", check: (o) => o.kind === "question" && o.topic === "sleep" },
+  { group: "question", text: "what reminders do I have", expect: "question reminders", check: (o) => o.kind === "question" && o.topic === "reminders" },
+  { group: "question", text: "how did I sleep yesterday", expect: "question sleep, yesterday", check: (o) => o.kind === "question" && o.topic === "sleep" && o.date === "2026-11-01" },
+  { group: "question", text: "protein 26", expect: "still an add, not a question", check: (o) => o.kind === "ops" && op1(o).type === "log_metric" },
   { group: "snooze", text: "pause your messages for 3 hours, I'm in a meeting", expect: "snooze 3h", check: (o) => o.kind === "snooze" && o.hours === 3 },
   { group: "chat", text: "hey how's it going", expect: "a reply, nothing changed", check: (o) => o.kind === "reply" },
   { group: "vague", text: "the thing from earlier", expect: "inbox or a question", check: (o) => o.kind === "inbox" || o.kind === "reply", workers: true },

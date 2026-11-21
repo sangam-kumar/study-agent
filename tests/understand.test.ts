@@ -411,3 +411,14 @@ test("plan: skipping the gym on a day with no gym says so kindly; done items are
   const noLane = await run(db, skip({ ref: "nothing here" }), "skip it");
   assert.equal(noLane.kind === "reply" && /couldn't find/.test(noLane.html), true, "no lane hint: unchanged behaviour");
 });
+
+test("question: what is asked becomes an outcome (no ops, nothing saved); bad topics and far dates are rejected", async () => {
+  const db = world();
+  const q = (fields: Record<string, unknown>) => model("question", 0.9, { topic: "status", scope: "day", ...fields });
+  assert.deepEqual(await run(db, q({}), "what's my status"), { kind: "question", topic: "status", scope: "day", date: "2026-10-30" });
+  assert.deepEqual(await run(db, q({ topic: "gym", scope: "week" }), "how was my gym week"), { kind: "question", topic: "gym", scope: "week", date: "2026-10-30" });
+  assert.deepEqual(await run(db, q({ topic: "sleep", date: "2026-10-29" }), "how did I sleep yesterday"), { kind: "question", topic: "sleep", scope: "day", date: "2026-10-29" });
+  assert.equal((await run(db, q({ topic: "weather" }), "x")).kind, "inbox");
+  assert.equal((await run(db, q({ date: "2026-08-01" }), "x")).kind, "inbox", "not months back");
+  assert.equal(count(db, "revision"), 0, "a question changes nothing");
+});

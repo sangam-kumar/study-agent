@@ -304,8 +304,13 @@ flowchart TD
 * **Check:** the walk-through at the end of the phase doc. Seeding the missed gym days and planning the coming weeks are separate (waiting on the user).
 
 ### Phase 19: Questions from data, reminder hygiene, contextual tips [Q1–Q4, N4, N6]
-* **Phase Doc:** to be written at the start of the phase.
-- [ ] 19.x sub-steps defined in the phase doc.
+* **Phase Doc:** `docs/phase-19-questions-and-hygiene.md`
+* **Sub-steps:**
+  - [x] 19.1 `question` intent answered by code from the same renderers as the commands (status, plan, gym, protein, sleep, reminders, week); sleep with partial data (Q1, N6, Q2).
+  - [ ] 19.2 Reminder hygiene: an overdue task shows twice, is asked about once, then closed; near-duplicates are not added twice (Q3).
+  - [ ] 19.3 Morning tip built from today's open plan items (Q4).
+  - [ ] 19.4 `/help`, docs, backlog statuses.
+* **Check:** the walk-through at the end of the phase doc.
 
 ### Phases 20+: Dashboard [D-1 … D-6]
 * Shell with signed-link auth, Today and Week → Fitness, Protein, Sleep → Study, Reading → Agent log → sharing → actions. Built on the Phase 15 views. See `docs/backlog.md`.

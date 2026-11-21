@@ -63,6 +63,10 @@ export function buildSnapshot(db: Db, intent: Intent, nowMs: number): string {
     if (shortlist.length > 0) lines.push(`Shortlist: ${shortlist.map((s) => clip(s.title, 45)).join("; ")}.`);
   }
 
+  if (intent === "question") {
+    lines.push(`Calendar: today ${dateLabel(today)} = ${today}; yesterday = ${addDays(today, -1)}.`);
+  }
+
   if (intent === "workout_plan") {
     lines.push(`Calendar: today ${dateLabel(today)} = ${today}; tomorrow = ${addDays(today, 1)}; in 2 days = ${addDays(today, 2)}.`);
   }

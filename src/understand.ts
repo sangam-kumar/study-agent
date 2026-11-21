@@ -16,6 +16,8 @@ import { firstOccurrence, parseRepeat, resolveReminder } from "./reminders.ts";
 import { buildSnapshot } from "./snapshot.ts";
 import { queryPlan } from "./seed.ts";
 import { loadItems, resolvePlanItem } from "./day.ts";
+import { QUESTION_TOPICS } from "./answers.ts";
+import type { QuestionTopic } from "./answers.ts";
 import { addDays, dateLabel, dayKey, istWallToMs } from "./time.ts";
 import { findExercise } from "./exercises.ts";
 import { parseSets } from "./sets.ts";
@@ -41,6 +43,8 @@ export type Outcome =
   | { kind: "status"; status: "bed" | "wake" }
   /** The coming week's office days, as weekday numbers (Mon = 0). Empty = all remote. */
   | { kind: "office"; weekdays: number[] }
+  /** A read-only question about the user's own data; code answers it. */
+  | { kind: "question"; topic: QuestionTopic; scope: "day" | "week"; date: string }
   | { kind: "snooze"; hours: number; reason: string }
   | { kind: "reply"; html: string }
   /** A question whose answer is a short reply; the agent stores the pending question (convo.ts). */
@@ -232,6 +236,14 @@ const EXTRACT_SCHEMAS: Record<Intent, JsonSchema> = {
       date: { type: "string", description: "YYYY-MM-DD only if another day was named, else empty" },
     },
     ["focus", "activity", "groups"],
+  ),
+  question: S(
+    {
+      topic: { type: "string", enum: [...QUESTION_TOPICS] },
+      scope: { type: "string", enum: ["day", "week"] },
+      date: { type: "string", description: "YYYY-MM-DD only if another day was named, else empty" },
+    },
+    ["topic", "scope"],
   ),
   activity: S(
     {
@@ -468,6 +480,17 @@ const LANE_HANDLERS: Record<Intent, (db: Db, nowMs: number) => { validate: (raw:
       return { kind: oneOf(o, "kind", ["affirm", "deny", "choose", "new", "name"] as const), ids, name: optStr(o, "name", 100) ?? "" };
     },
     map: (v: Answer): Outcome => ({ kind: "answer", answer: v, confidence: 1 }),
+  }),
+
+  question: (_db, nowMs) => ({
+    validate: (raw) => {
+      const o = asObj(raw);
+      const today = dayKey(nowMs);
+      const date = optStr(o, "date", 10) ?? today;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today || date < addDays(today, -60)) throw new ValidationError("date must be today or within the last 60 days");
+      return { topic: oneOf(o, "topic", QUESTION_TOPICS), scope: oneOf(o, "scope", ["day", "week"] as const), date };
+    },
+    map: (v: { topic: QuestionTopic; scope: "day" | "week"; date: string }): Outcome => ({ kind: "question", topic: v.topic, scope: v.scope, date: v.date }),
   }),
 
   workout_plan: (_db, nowMs) => ({

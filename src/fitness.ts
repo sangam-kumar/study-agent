@@ -341,6 +341,16 @@ export function describeActivity(kind: "run" | "crossfit", km?: number | null, m
   return `${name}${dist}${time}${pace}`.trim();
 }
 
+/** The day's protein: total against the band and each entry. Shared by /protein and by questions. */
+export function renderProteinDay(db: Db, date: string): string {
+  const { floor, ceiling } = proteinBand(db);
+  const rows = proteinEntries(db, date);
+  const total = Math.round(proteinFor(db, date) ?? 0);
+  const state = total === 0 ? "nothing logged" : total < floor ? `${floor - total} g to the minimum` : total <= ceiling ? "in your band" : "above the ceiling";
+  const bullets = rows.map((r) => `• ${esc(r.label)} ${r.grams >= 0 ? "+" : ""}${Math.round(r.grams)}`);
+  return [`🥩 <b>Protein ${dateLabel(date)}: ${total} g</b> (aim ${floor}–${ceiling}, ${state})`, ...(bullets.length ? bullets : ["Nothing yet."])].join("\n");
+}
+
 /** /gym: the week against targets, then today's (or the latest) session. */
 export function renderGymWeek(db: Db, today: string): string {
   const w = weekFitness(db, today);

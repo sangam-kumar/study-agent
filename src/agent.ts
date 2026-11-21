@@ -1,5 +1,6 @@
 import { byTgId, lastOut, logIn, logOut, noteOutcome } from "./chatlog.ts";
 import { buildConversation } from "./conversation.ts";
+import { answerQuestion } from "./answers.ts";
 import { Agent } from "agents";
 import { TelegramClient } from "./telegram/bot";
 import {
@@ -26,7 +27,7 @@ import { loadConfigSeed } from "./seed-config.ts";
 import { loadReadingSeed } from "./seed-reading.ts";
 import {
   ensureDraft, eventExists, formatHours, getConfig, lastWeeksOfficeDays, loadDayRow, loadItems, lockDay,
-  officeWindow, parseWeekdays, recordEvent, renderDayBlock, renderEvening, renderMorning, renderPlan, sleepNights,
+  officeWindow, parseWeekdays, recordEvent, renderDayBlock, renderEvening, renderMorning, renderPlan, renderSleep, sleepNights,
   weekdayNames,
 } from "./day.ts";
 import { DEFAULT_TIMES, JOB_CALLBACK, JOB_KINDS, nextRun } from "./jobs.ts";
@@ -40,7 +41,7 @@ import {
 import { GitHubClient } from "./github/client.ts";
 import { mirrorDays } from "./mirror.ts";
 import {
-  closeOpenSessions, diffSessions, findPreset, importGymLog, loadSession, proteinBand, proteinEntries, proteinFor, proteinPresets, reconcileWorkout, renameInOp,
+  closeOpenSessions, diffSessions, findPreset, importGymLog, loadSession, proteinPresets, reconcileWorkout, renameInOp, renderProteinDay,
   renderGymWeek, renderLiftHistory, renderSession, unsureNames,
 } from "./fitness.ts";
 import { findExercise, loadCatalog, matchExercise, suggestExercise } from "./exercises.ts";
@@ -427,6 +428,9 @@ Total queued articles: <b>${count}</b>`
     }
 
     switch (outcome.kind) {
+      case "question":
+        await telegram.sendMessage(chatId, `${answerQuestion(db, outcome.topic, outcome.scope, outcome.date, nowMs)}${heard}`);
+        return;
       case "status": {
         // A wake was handled by noteWake above (it sent the morning brief or said good morning).
         if (outcome.status === "wake") return;
@@ -1207,14 +1211,9 @@ Total queued articles: <b>${count}</b>`
 <i>/undo to reverse</i>`;
         const asGrams = (t: string | undefined) => { const n = Number(t); return Number.isFinite(n) && n > 0 && n <= 400 ? Math.round(n) : null; };
         if (args.length === 0) {
-          const { floor, ceiling } = proteinBand(db);
-          const rows = proteinEntries(db, today);
-          const total = proteinFor(db, today) ?? 0;
           const presets = Object.entries(proteinPresets(db)).map(([n, g]) => `${escapeHtml(n)} ${g} g`).join(" · ");
-          const bullets = rows.map((r) => `• ${escapeHtml(r.label)} ${r.grams >= 0 ? "+" : ""}${Math.round(r.grams)}`);
           await say([
-            `🥩 <b>Protein today: ${Math.round(total)} g</b> (aim ${floor}–${ceiling})`,
-            ...(bullets.length ? bullets : ["Nothing yet."]),
+            renderProteinDay(db, today),
             "",
             `<i>${presets}</i>`,
             "<code>/protein 26</code> adds · <code>/protein whey</code> adds a preset · <code>/protein total 90</code> sets the total",
@@ -1232,16 +1231,7 @@ Total queued articles: <b>${count}</b>`
       }
 
       case "/sleep": {
-        const db = doDb(this.ctx);
-        const today = dayKey(Date.now());
-        const nights = sleepNights(db, addDays(today, -6), today);
-        if (nights.length === 0) {
-          await telegram.sendMessage(chatId, "😴 No nights recorded yet. Say <b>good night</b> when you go to bed and <b>up</b> when you wake.");
-          break;
-        }
-        const avg = nights.reduce((x, n) => x + n.hours, 0) / nights.length;
-        const lines = nights.map((n) => `• ${dateLabel(n.date)} — ${formatHours(n.hours)}`);
-        await telegram.sendMessage(chatId, `😴 <b>Last 7 days</b>\n${lines.join("\n")}\n\nAverage ${formatHours(avg)} over ${nights.length} night${nights.length === 1 ? "" : "s"}.`);
+        await telegram.sendMessage(chatId, renderSleep(doDb(this.ctx), dayKey(Date.now())));
         break;
       }
 

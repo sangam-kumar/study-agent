@@ -377,6 +377,28 @@ export function sleepNights(db: Db, from: string, to: string): { date: string; h
   return out;
 }
 
+/** Last 7 nights. With bedtimes but no wake words it says what is missing rather than "nothing recorded". */
+export function renderSleep(db: Db, today: string): string {
+  const nights = sleepNights(db, addDays(today, -6), today);
+  if (nights.length > 0) {
+    const avg = nights.reduce((x, n) => x + n.hours, 0) / nights.length;
+    const lines = nights.map((n) => `• ${dateLabel(n.date)} — ${formatHours(n.hours)}`);
+    return `😴 <b>Last 7 days</b>
+${lines.join("\n")}
+
+Average ${formatHours(avg)} over ${nights.length} night${nights.length === 1 ? "" : "s"}`;
+  }
+  const beds = db.all<{ ref_id: string; ts: string }>(
+    "SELECT ref_id, ts FROM event WHERE type = 'bed' AND ref_id >= ? AND ref_id <= ? ORDER BY ts", addDays(today, -6), today,
+  );
+  if (beds.length > 0) {
+    const at = (ts: string) => new Date(Date.parse(ts) + 330 * 60_000).toISOString().slice(11, 16);
+    return `😴 Bedtimes noted: ${beds.map((b) => `${dateLabel(b.ref_id)} ${at(b.ts)}`).join(", ")}.
+Say <b>up</b> when you wake and I can work out the hours.`;
+  }
+  return "😴 No nights recorded yet. Say <b>good night</b> when you go to bed and <b>up</b> when you wake.";
+}
+
 export const formatHours = (h: number) => {
   const m = Math.round(h * 60);
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;

@@ -61,7 +61,7 @@ locator: "ch3 done" for a finished chapter, "p140" for a page, "ch4" for a chapt
   study_done: `Study progress. Pick which list the user advanced from the lists below and how many units they finished (default 1).
 list_id must be one of the ids shown. If you cannot tell which list, lower your confidence.`,
 
-  reminder: `Reminder. Extract reminder_text (what to be reminded of, without the time words).
+  reminder: `Reminder. Extract reminder_text: what to be reminded of, without the time words, as a short clean phrase. Remove filler (uh, um, like, you know) and repeated words; keep every item and quantity ("buy 3 switches, 2 kg black cement and a sponge").
 For a delay ("in 30 minutes", "in 2 hours") set delay_minutes and leave at_time and on_date empty.
 For a clock time ("at 6:30 pm") set at_time as 24h HH:MM in IST, set delay_minutes to 0, and set on_date (YYYY-MM-DD, from the calendar below) only if a day was named (today, tomorrow, Friday, a date). Never convert a clock time into minutes yourself.
 A day with no time ("submit the form by Friday", "pay rent on the 5th") is a task: set no_time true and on_date; delay_minutes 0.

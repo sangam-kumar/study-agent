@@ -141,3 +141,10 @@ test("the page writes data with textContent only and loads nothing from elsewher
   assert.doesNotMatch(html, /<script[^>]*\ssrc=|<link[^>]*href=|<img/i);
   assert.equal((html.match(/nonce="abc123"/g) ?? []).length, 2);
 });
+
+test("the page's embedded script is valid JavaScript (a stray quote would blank the whole page)", () => {
+  const html = renderPage("abc123");
+  const scripts = [...html.matchAll(/<script nonce="abc123">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.equal(scripts.length, 1);
+  assert.doesNotThrow(() => new Function(scripts[0]));
+});

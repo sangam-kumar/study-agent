@@ -93,6 +93,7 @@ const cases: Case[] = [
   { group: "reading", text: "just finished reading Atomic Habits by James Clear", expect: "add_reading Atomic Habits, done", check: (o) => op1(o).type === "add_reading" && op1(o).state === "done" && has("atomic")(op1(o).title) },
   // reminders (now = Mon 10:00 IST)
   { group: "reminder", text: "remind me to play ball at 6:30 pm today", expect: "reminder today 18:30", check: (o) => o.kind === "reminder" && o.dueMs === istWallToMs(TODAY, "18:30") && /ball/i.test(o.text), workers: true },
+  { group: "reminder", text: "remind me tomorrow to buy switches three switches and uh two kg of black cement", expect: "clean text, no filler, keeps quantities", check: (o) => (o.kind === "reminder" || o.kind === "task") && !/uh|um/i.test(o.text) && /cement/i.test(o.text) && /switch/i.test(o.text) && o.text.length < 70 },
   { group: "reminder", text: "remind me in 45 minutes to stretch", expect: "reminder in 45 min", check: (o) => o.kind === "reminder" && o.dueMs === nowMs + 45 * 60_000 },
   { group: "reminder", text: "remind me tomorrow at 7am to call the bank", expect: "reminder Tue 07:00", check: (o) => o.kind === "reminder" && o.dueMs === istWallToMs(TOMORROW, "07:00") },
   { group: "reminder", text: "submit the Amazon application by Sunday", expect: "task due Sun 8 Nov, no ping", check: (o) => o.kind === "task" && o.dueDate === "2026-11-08" && /amazon/i.test(o.text) },

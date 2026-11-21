@@ -187,8 +187,9 @@ export class StudyAgent extends Agent<Env> {
   /** The two read-only views. Plain data only. */
   dashData(view: "today" | "week", date: string | null): unknown {
     const db = doDb(this.ctx);
-    const day = date ?? dayKey(Date.now());
-    return view === "today" ? todayData(db, day) : weekData(db, day);
+    const real = dayKey(Date.now());
+    const day = date ?? real;
+    return view === "today" ? todayData(db, day, real) : weekData(db, day, real);
   }
 
   /** True the first time a login link's nonce is presented; remembered until the link would have expired anyway. */

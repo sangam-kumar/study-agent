@@ -3,6 +3,8 @@ import { routeAgentRequest, getAgentByName } from "agents";
 import { StudyAgent } from "./agent";
 import { isAdminAuthorized } from "./admin";
 import { listViews, toCsv } from "./views";
+import { deriveKey } from "./dashboard/auth";
+import { handleDash } from "./dashboard/routes";
 
 // Export classes bound in wrangler.jsonc
 export { StudyAgent };
@@ -28,6 +30,18 @@ export default {
     // Let SDK handle /agents/* routes (admin UI, WebSocket, etc.)
     if (url.pathname.startsWith("/agents/")) {
       return (await routeAgentRequest(request, env)) ?? new Response("Not found", { status: 404 });
+    }
+
+    // Dashboard: signed-link login, then read-only Today and Week. Every route checks its own session.
+    if (url.pathname.startsWith("/dash") || url.pathname.startsWith("/api/dash")) {
+      const agent = () => getAgentByName<Env, StudyAgent>(env.STUDY_AGENT, "singleton");
+      const dash = await handleDash(request, {
+        key: env.ADMIN_TOKEN ? await deriveKey(env.ADMIN_TOKEN) : null,
+        now: () => Date.now(),
+        consumeNonce: async (nonce, expiresAt) => (await agent()).consumeDashNonce(nonce, expiresAt),
+        data: async (view, date) => (await agent()).dashData(view, date),
+      });
+      if (dash) return dash;
     }
 
     // Health check endpoint
@@ -66,7 +80,7 @@ export default {
       const update = await request.json();
       
       // Process asynchronously so we can quickly ack the webhook
-      ctx.waitUntil(agent.handleTelegramUpdate(update));
+      ctx.waitUntil(agent.handleTelegramUpdate(update, url.origin));
 
       return new Response(JSON.stringify({ ok: true, status: "acknowledged" }), {
         headers: { "Content-Type": "application/json" },

@@ -1,6 +1,8 @@
 import { byTgId, lastOut, logIn, logOut, noteOutcome } from "./chatlog.ts";
 import { buildConversation } from "./conversation.ts";
 import { answerQuestion } from "./answers.ts";
+import { deriveKey, makeLink } from "./dashboard/auth.ts";
+import { todayData, weekData } from "./dashboard/data.ts";
 import { Agent } from "agents";
 import { TelegramClient } from "./telegram/bot";
 import {
@@ -180,6 +182,25 @@ export class StudyAgent extends Agent<Env> {
     }
   }
 
+  // --- Dashboard (called by the /dash routes in index.ts; every route checks the session before these run) ---
+
+  /** The two read-only views. Plain data only. */
+  dashData(view: "today" | "week", date: string | null): unknown {
+    const db = doDb(this.ctx);
+    const day = date ?? dayKey(Date.now());
+    return view === "today" ? todayData(db, day) : weekData(db, day);
+  }
+
+  /** True the first time a login link's nonce is presented; remembered until the link would have expired anyway. */
+  consumeDashNonce(nonce: string, expiresAt: number): boolean {
+    const db = doDb(this.ctx);
+    db.run("DELETE FROM bot_state WHERE key LIKE 'dashn:%' AND CAST(value AS INTEGER) < ?", Date.now());
+    const key = `dashn:${nonce}`;
+    if (db.all("SELECT 1 FROM bot_state WHERE key = ?", key).length > 0) return false;
+    db.run("INSERT INTO bot_state (key, value) VALUES (?, ?)", key, String(expiresAt));
+    return true;
+  }
+
   // --- Seeding (called by POST /admin/seed) ---
 
   /** Returns a result object rather than throwing: errors do not cross the RPC boundary reliably. */
@@ -295,10 +316,14 @@ export class StudyAgent extends Agent<Env> {
    * Entry point from the Worker. Serialises processing and skips updates we have already
    * handled (Telegram redelivery, manual webhook replay).
    */
-  async handleTelegramUpdate(update: any): Promise<void> {
+  async handleTelegramUpdate(update: any, origin?: string): Promise<void> {
     return this.messageQueue.run(async () => {
       const updateId: number | undefined = typeof update?.update_id === "number" ? update.update_id : undefined;
       const db = doDb(this.ctx);
+      // The address Telegram reached us at: where the dashboard link points.
+      if (origin && /^https?:\/\/[^\s/]+$/.test(origin)) {
+        db.run("INSERT INTO bot_state (key, value) VALUES ('base_url', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP", origin);
+      }
 
       if (updateId !== undefined) {
         const seen = db.all<{ update_id: number }>("SELECT update_id FROM processed_update WHERE update_id = ?", updateId);
@@ -909,6 +934,7 @@ Total queued articles: <b>${count}</b>`
           "• When one fires: ✅ Done · ⏰ 1h · 📅 Tomorrow. No answer → one repeat after 30 min, then it's in the evening recap.",
           "• A task that is overdue shows for two mornings, then I ask once if it is still needed, then close it (nothing is deleted). Saying nearly the same thing twice does not add it twice.",
           "• <code>/reminders</code> · <code>/done &lt;id&gt;</code> · <code>/cancel &lt;id&gt;</code> (or <i>cancel the bank reminder</i>) · <code>/remind &lt;minutes&gt; &lt;text&gt;</code>",
+          "• <code>/dashboard</code> - A private link to your dashboard (Today and Week). It works once, for 10 minutes; tap the button on the page it opens.",
           "• <code>/inbox</code> - Messages I wasn't sure about (<code>/inbox done &lt;id&gt;</code>)",
           "• Tell me about the agent itself — <i>bug: …</i>, <i>idea: …</i>, <i>note for the dev: …</i> — and it is saved as feedback, listed by <code>/feedback</code> (<code>/feedback done &lt;id&gt;</code>) and written into that day's note. A plain note (<i>knee hurts, go easy on legs</i>) is only remembered for a few days.",
           "• <code>/snooze &lt;hours&gt;</code> · <code>/unsnooze</code> - Pause my messages (your reminders still fire)",
@@ -927,6 +953,26 @@ Total queued articles: <b>${count}</b>`
           "If I'm unsure I save it to /inbox and change nothing. If I can't reach the AI I say so; the slash commands above still work. Send a URL to queue it.",
         ].join("\n");
         await telegram.sendMessage(chatId, helpMessage);
+        break;
+      }
+
+      case "/dashboard": {
+        const db = doDb(this.ctx);
+        const base = db.all<{ value: string }>("SELECT value FROM bot_state WHERE key = 'base_url'")[0]?.value;
+        if (!this.env.ADMIN_TOKEN) {
+          await telegram.sendMessage(chatId, "The dashboard is off: ADMIN_TOKEN is not set.");
+          break;
+        }
+        if (!base) {
+          await telegram.sendMessage(chatId, "I do not know my own address yet. Send /dashboard again in a moment.");
+          break;
+        }
+        const link = await makeLink(await deriveKey(this.env.ADMIN_TOKEN), Date.now());
+        await telegram.sendMessage(
+          chatId,
+          ["🔐 <b>Dashboard</b>", `<a href="${base}/dash/login?t=${link.token}">Open the dashboard</a>`, "<i>The link works once and for 10 minutes. Tap the button on the page it opens. Delete this message afterwards.</i>"].join(NL),
+          "HTML", undefined, undefined, true,
+        );
         break;
       }
 

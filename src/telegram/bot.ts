@@ -21,12 +21,13 @@ export class TelegramClient {
   }
 
   /** Returns the sent message's id (used to edit it later, e.g. to remove buttons once tapped). */
-  async sendMessage(chatId: number | string, text: string, parseMode: "HTML" | "MarkdownV2" = "HTML", buttons?: Buttons, tag?: string): Promise<number | undefined> {
+  async sendMessage(chatId: number | string, text: string, parseMode: "HTML" | "MarkdownV2" = "HTML", buttons?: Buttons, tag?: string, noPreview?: boolean): Promise<number | undefined> {
     const msg = await this.call<{ message_id?: number } | undefined>("sendMessage", {
       chat_id: chatId,
       text,
       parse_mode: parseMode,
       ...(buttons ? { reply_markup: keyboard(buttons) } : {}),
+      ...(noPreview ? { link_preview_options: { is_disabled: true } } : {}),
     });
     try {
       this.onSent?.(chatId, text, msg?.message_id, tag);

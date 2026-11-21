@@ -312,8 +312,17 @@ flowchart TD
   - [x] 19.4 `/help`, docs, backlog statuses.
 * **Check:** the walk-through at the end of the phase doc.
 
-### Phases 20+: Dashboard [D-1 … D-6]
-* Shell with signed-link auth, Today and Week → Fitness, Protein, Sleep → Study, Reading → Agent log → sharing → actions. Built on the Phase 15 views. See `docs/backlog.md`.
+### Phase 20 (D-1): Dashboard shell, signed-link login, Today and Week
+* **Phase Doc:** `docs/phase-20-dashboard-shell.md`
+* **Sub-steps:**
+  - [x] 20.1 Signed link and session tokens (HMAC key derived from `ADMIN_TOKEN`), single-use links.
+  - [x] 20.2 `today` and `week` data views, explicit fields.
+  - [x] 20.3 `/dash` routes and the self-contained page, wired in the Worker.
+  - [x] 20.4 `/dashboard` command, docs.
+* **Check:** the walk-through at the end of the phase doc.
+
+### Phases 21+: Dashboard, continued [D-2 … D-6]
+* D-2 Fitness, Protein, Sleep (with a small chart library) → D-3 Study, Reading → D-4 Agent log → D-5 sharing (`link` sections) → D-6 actions. Built on the Phase 15 views. See `docs/backlog.md`.
 
 ### Order of execution
 P7 → P8 → P9 → P10 (**start living on it here**) → P12 → P11 → P13 → P14, then 14 days untouched. P12 is pulled forward because it closes the commit gap as a side effect.

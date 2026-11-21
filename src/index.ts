@@ -127,6 +127,22 @@ export default {
       return Response.json(result, { status: result.ok ? 200 : 400 });
     }
 
+    // Admin: one tiny call through the real Workers AI binding, so the fallback can be tested without waiting for Gemini to fail.
+    // GET /admin/ai-check   (a few neurons per call)
+    if (url.pathname === "/admin/ai-check") {
+      if (request.method !== "GET") return new Response("Method Not Allowed", { status: 405 });
+      const denied = await adminGuard(request, env);
+      if (denied) return denied;
+      const model = env.LLAMA_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+      const started = Date.now();
+      try {
+        const out = (await env.AI.run(model as any, { messages: [{ role: "user", content: "Reply with the single word: ok" }], max_tokens: 8 } as any)) as { response?: unknown };
+        return Response.json({ ok: true, model, ms: Date.now() - started, answer: String(out?.response ?? "").slice(0, 80) });
+      } catch (err) {
+        return Response.json({ ok: false, model, ms: Date.now() - started, error: String((err as Error)?.message ?? err).slice(0, 300) }, { status: 502 });
+      }
+    }
+
     // Admin: read-only views of the logged data.  GET /admin/view  ·  GET /admin/view/<name>?from=&to=&limit=&format=csv
     if (url.pathname === "/admin/view" || url.pathname.startsWith("/admin/view/")) {
       if (request.method !== "GET") {

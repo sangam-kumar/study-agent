@@ -62,6 +62,20 @@ export const CATALOG: CatalogEntry[] = [
   { name: "Side Lunge and Stretch", group: "mobility", kind: "mobility", aliases: ["Side Lunge & Stretch", "side lunge stretch"] },
   { name: "90-90 Hip Rotation", group: "mobility", kind: "mobility", aliases: ["90–90 Hip Rotation", "90 90", "90/90"] },
   { name: "Plank", group: "core", kind: "mobility", aliases: ["planks"] },
+  // bodyweight (home mode, Nov 2026): needs only a table, chairs, a towel and a backpack
+  { name: "Decline Push-up", group: "chest", kind: "bodyweight", aliases: ["decline pushups", "decline push ups", "feet up push ups"] },
+  { name: "Diamond Push-up", group: "triceps", kind: "bodyweight", aliases: ["diamond pushups", "diamond push ups", "close grip push ups"] },
+  { name: "Chair Dip", group: "triceps", kind: "bodyweight", aliases: ["chair dips", "bench dips", "dips", "bed dips"] },
+  { name: "Pike Push-up", group: "shoulders", kind: "bodyweight", aliases: ["pike pushups", "pike push ups"] },
+  { name: "Table Row", group: "back", kind: "bodyweight", aliases: ["table rows", "inverted row", "inverted rows", "australian pull ups"] },
+  { name: "Towel Row", group: "back", kind: "bodyweight", aliases: ["towel rows", "door row", "door rows"] },
+  { name: "Backpack Row", group: "back", kind: "bodyweight", aliases: ["backpack rows", "bag row", "bag rows"] },
+  { name: "Backpack Curl", group: "biceps", kind: "bodyweight", aliases: ["backpack curls", "bag curl", "bag curls"] },
+  { name: "Bodyweight Squat", group: "legs", kind: "bodyweight", aliases: ["squats", "squat", "air squats", "air squat", "bw squats"] },
+  { name: "Bulgarian Split Squat", group: "legs", kind: "bodyweight", aliases: ["bulgarian split squats", "split squats", "split squat", "bss"] },
+  { name: "Single-leg RDL", group: "legs", kind: "bodyweight", aliases: ["single leg rdl", "single leg deadlift", "sl rdl", "rdl"] },
+  { name: "Glute Bridge", group: "legs", kind: "bodyweight", aliases: ["glute bridges", "hip bridge", "bridges"] },
+  { name: "Hollow Hold", group: "core", kind: "mobility", aliases: ["hollow holds", "hollow body hold"] },
 ];
 
 const SYNONYM: Record<string, string> = {

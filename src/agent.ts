@@ -43,8 +43,8 @@ import {
 import { GitHubClient } from "./github/client.ts";
 import { mirrorDays } from "./mirror.ts";
 import {
-  closeOpenSessions, diffSessions, findPreset, importGymLog, loadSession, proteinPresets, reconcileWorkout, renameInOp, renderProteinDay,
-  renderGymWeek, renderLiftHistory, renderSession, unsureNames,
+  HOME_FROM_KEY, HOME_UNTIL_KEY, closeOpenSessions, diffSessions, findPreset, homeWindow, importGymLog, loadSession, proteinPresets,
+  reconcileWorkout, renameInOp, renderProteinDay, renderGymWeek, renderLiftHistory, renderSession, unsureNames,
 } from "./fitness.ts";
 import { findExercise, loadCatalog, matchExercise, suggestExercise } from "./exercises.ts";
 import type { LogWorkoutOp } from "./fitness.ts";
@@ -770,6 +770,34 @@ Total queued articles: <b>${count}</b>`
     }
   }
 
+  /** "/home": show, start (until an ISO date, from today) or end home mode. Re-drafts tomorrow if it is still a draft. */
+  private applyHome(arg: string | undefined): string {
+    const db = doDb(this.ctx);
+    const nowMs = Date.now();
+    const today = dayKey(nowMs);
+    const usage = "Usage: <code>/home 2026-12-25</code> (home workouts until that date) · <code>/home off</code>";
+    if (!arg) {
+      const w = homeWindow(db);
+      return w && w.until >= today
+        ? `🏠 Home mode until <b>${dateLabel(w.until)}</b>: bodyweight on lift days, weekends rest. <code>/home off</code> ends it.`
+        : `🏋️ Home mode is off. ${usage}`;
+    }
+    const off = /^(off|stop|end|none)$/i.test(arg);
+    if (!off && (!/^\d{4}-\d{2}-\d{2}$/.test(arg) || arg < today)) return `⚠️ ${usage}`;
+    try {
+      if (!off) this.applyPlanOp({ type: "set_config", key: HOME_FROM_KEY, value: today }, { source: "telegram" });
+      this.applyPlanOp({ type: "set_config", key: HOME_UNTIL_KEY, value: off ? "off" : arg }, { source: "telegram" });
+    } catch (err) {
+      if (!(err instanceof OpError)) throw err;
+      return `⚠️ ${escapeHtml(err.message)}`;
+    }
+    for (const d of [today, addDays(today, 1)]) if (loadDayRow(db, d)?.status === "draft") ensureDraft(db, d, nowMs);
+    return off
+      ? "🏋️ Home mode off: gym days are back from the next plan."
+      : `🏠 Home mode until <b>${dateLabel(arg)}</b>: lift days are bodyweight at home (the routine comes with the morning plan), no early wake, weekends rest. Log sets as usual, e.g. <i>pushups 15 12 10</i>.
+<i>/undo to end it</i>`;
+  }
+
   /** Sets the next 7 days: these weekdays in the office, the other weekdays remote. Returns the reply. */
   private applyOfficeDays(weekdays: number[]): string {
     const db = doDb(this.ctx);
@@ -922,6 +950,7 @@ Total queued articles: <b>${count}</b>`
           "• Runs and CrossFit count as the day's session: <i>5 km run in 32 minutes</i> · <i>did crossfit today</i>. Say what today is and the plan follows: <i>trainer says biceps only</i> · <i>today's workout: legs and shoulders</i> · <i>tomorrow is crossfit</i>. The next gym day suggests whichever muscle groups you have gone longest without; a missed day or a break owes nothing.",
           "• <code>/gym</code> - This week (lifts, mobility, protein) and the last session · <code>/gym yesterday</code>",
           "• <code>/lift bench</code> - Last few times and your best set",
+          "• <code>/home 2026-12-25</code> - Home mode until that date: lift days become bodyweight workouts at home (routine in the morning message), weekends rest. <code>/home off</code> ends it, <code>/home</code> shows it.",
           "• Protein adds up through the day: <i>whey</i> · <i>two scoops of whey</i> · <i>soy chunks</i> · <i>protein 26</i>. <i>protein total 90</i> sets the total; <i>whey is 30 g now</i> changes a preset. I show the running total against your 90–120 g. <code>/protein</code> lists today and the presets (<code>/protein 26</code> adds, <code>/protein total 90</code> sets).",
           "",
           "📚 <b>Study &amp; reading</b>",
@@ -1183,6 +1212,12 @@ Total queued articles: <b>${count}</b>`
         const changed = lockDay(doDb(this.ctx), tomorrow, "user", Date.now());
         await telegram.sendMessage(chatId, changed ? `🔒 Locked ${dateLabel(tomorrow)}.` : `${dateLabel(tomorrow)} is already locked.`);
         if (changed) await this.mirror();
+        break;
+      }
+
+      case "/home": {
+        // "/home 2026-12-25": bodyweight at home from today until that date. "/home off" ends it. "/home" shows it.
+        await telegram.sendMessage(chatId, this.applyHome(args[0]));
         break;
       }
 

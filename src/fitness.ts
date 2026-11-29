@@ -278,10 +278,13 @@ export function proteinBand(db: Db): { floor: number; ceiling: number } {
   return { floor: t && t.active && t.floor ? t.floor : 90, ceiling: t && t.active && t.goal ? t.goal : 120 };
 }
 
-export const DEFAULT_PRESETS: Record<string, number> = { whey: 26, "soy chunks": 50 };
+export const DEFAULT_PRESETS: Record<string, number> = { whey: 26, "soy chunks": 50, egg: 6 };
 export const PRESETS_KEY = "protein.presets";
 
-/** Named protein amounts ("whey" = 26 g), from config; the defaults until you change one. */
+/**
+ * Named protein amounts ("whey" = 26 g), from config, over the defaults: a preset you changed wins, and a default
+ * added later (egg) appears without touching the stored presets.
+ */
 export function proteinPresets(db: Db): Record<string, number> {
   const raw = db.all<{ value: string }>("SELECT value FROM config WHERE key = ?", PRESETS_KEY)[0]?.value;
   if (!raw) return { ...DEFAULT_PRESETS };
@@ -289,10 +292,55 @@ export function proteinPresets(db: Db): Record<string, number> {
     const o = JSON.parse(raw) as Record<string, unknown>;
     const out: Record<string, number> = {};
     for (const [k, v] of Object.entries(o)) if (typeof v === "number" && v > 0 && v <= 400) out[k.toLowerCase()] = v;
-    return Object.keys(out).length > 0 ? out : { ...DEFAULT_PRESETS };
+    return { ...DEFAULT_PRESETS, ...out };
   } catch {
     return { ...DEFAULT_PRESETS };
   }
+}
+
+// ------------------------------------------------------------------ home mode
+
+/**
+ * Home mode: a window of days with no gym. Lift days become bodyweight workouts at home (any time, no early wake),
+ * weekends are rest, and the morning message carries the routine. Same splits and coverage, so nothing is owed
+ * when it ends. Config keys hold ISO dates; any other until ("off") means off.
+ */
+export const HOME_FROM_KEY = "fitness.home_from";
+export const HOME_UNTIL_KEY = "fitness.home_until";
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function homeWindow(db: Db): { from: string; until: string } | null {
+  const get = (k: string) => db.all<{ value: string }>("SELECT value FROM config WHERE key = ?", k)[0]?.value ?? "";
+  const until = get(HOME_UNTIL_KEY);
+  if (!ISO_DATE.test(until)) return null;
+  const from = get(HOME_FROM_KEY);
+  return { from: ISO_DATE.test(from) ? from : "0000-01-01", until };
+}
+
+export function isHome(db: Db, date: string): boolean {
+  const w = homeWindow(db);
+  return w !== null && date >= w.from && date <= w.until;
+}
+
+/** "Gym: Back / Biceps", or "Home: Back / Biceps" inside the home window. */
+export function liftTitle(db: Db, date: string, label: string): string {
+  return `${isHome(db, date) ? "Home" : "Gym"}: ${label}`;
+}
+
+/** The bodyweight routine for a split, by the muscle groups its label names. Needs only a table, chairs, a towel and a backpack. */
+export function homeRoutine(label: string): string[] {
+  const l = label.toLowerCase();
+  if (l.includes("chest") || l.includes("triceps")) {
+    return ["Push-up 4×8–15", "Decline push-up 3×8–12 (feet on the bed)", "Chair dip 3×10–15", "Diamond push-up 3×max", "Plank 3×45 s"];
+  }
+  if (l.includes("back") || l.includes("biceps")) {
+    return ["Table row 4×8–12", "Towel row 3×10–12 (door handle)", "Backpack row 3×12 each arm", "Backpack curl 3×12–15", "Hollow hold 3×30 s"];
+  }
+  if (l.includes("legs") || l.includes("shoulders")) {
+    return ["Bulgarian split squat 3×10–15 each leg", "Single-leg RDL 3×12 each leg", "Glute bridge 3×15", "Pike push-up 3×6–12", "Calf raise 3×20"];
+  }
+  return ["Push-up 4×8–15", "Table row 4×8–12", "Bulgarian split squat 3×10–15 each leg", "Pike push-up 3×6–12", "Plank 3×45 s"];
 }
 
 /** The preset a label means: exact, then one that contains the other ("scoop of whey" -> whey). */

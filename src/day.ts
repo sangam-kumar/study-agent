@@ -10,7 +10,7 @@ import type { ChooseOption } from "./convo.ts";
 import { bedtimeFor, draftDay } from "./plan.ts";
 import type { DayKind, DraftDay, OverrideKind, Place, PlanInput, PlanReading, PlanUnit } from "./plan.ts";
 import { currentReading } from "./reading.ts";
-import { proteinBand, proteinFor, suggestSplit, weeklyFitnessParts } from "./fitness.ts";
+import { homeRoutine, isHome, proteinBand, proteinFor, suggestSplit, weeklyFitnessParts } from "./fitness.ts";
 import { eveningOpenLines, morningTaskLine } from "./reminders.ts";
 import { queryPlan } from "./seed.ts";
 import { addDays, dateLabel, dayNumber, weekStart, weekdayIndex } from "./time.ts";
@@ -125,6 +125,7 @@ export function gatherPlanInput(db: Db, date: string): PlanInput {
     place: day?.place ?? (getConfig(db, "default_place", "REMOTE") === "OFFICE" ? "OFFICE" : "REMOTE"),
     overrides,
     gymWakeBy: getConfig(db, "gym_wake_by", "07:00"),
+    home: isHome(db, date),
     rotation,
     liftsDone: countDone(db, "lane = 'fitness' AND ref LIKE 'rotation:%'", week, date),
     liftFloor: floor ?? 2,
@@ -224,7 +225,7 @@ function bedtimeLine(db: Db, date: string): string {
   if (!row?.wake_by) return "";
   const sleepGoal = db.all<{ goal: number | null }>("SELECT goal FROM target WHERE metric = 'sleep_h_avg' AND period = 'week'")[0]?.goal ?? 8;
   const gym = loadItems(db, date).find((i) => i.lane === "fitness" && i.ref?.startsWith("rotation:"));
-  const what = gym ? gym.title.replace(/^Gym:\s*/, "") : "Gym";
+  const what = gym ? gym.title.replace(/^(Gym|Home):\s*/, "") : "Gym";
   return `${esc(what)} tomorrow, up by ${row.wake_by} → lights out ~${bedtimeFor(row.wake_by, sleepGoal)}.`;
 }
 
@@ -233,7 +234,7 @@ function bedtimeLine(db: Db, date: string): string {
 function proteinEveningLine(db: Db, today: string): string {
   const { floor, ceiling } = proteinBand(db);
   const t = Math.round(proteinFor(db, today) ?? 0);
-  if (t < floor) return `🥩 Protein ${t} / ${floor} g. Add with e.g. <b>whey</b> or <b>protein 26</b>.`;
+  if (t < floor) return `🥩 Protein ${t} / ${floor} g. Add with e.g. <b>whey</b>, <b>2 eggs</b> or <b>protein 26</b>.`;
   return t <= ceiling ? `🥩 Protein ${t} g ✓` : `🥩 Protein ${t} g (above your ${ceiling} g ceiling)`;
 }
 
@@ -266,7 +267,7 @@ export function morningTip(db: Db, date: string): string {
   const open = items.filter((i) => i.status === "planned");
   if (open.length === 0) return "Everything on today's plan is done or skipped. Say \"add call mom\" to add something. /plan shows the day.";
   const word = (i: (typeof open)[number]) =>
-    i.lane === "fitness" ? (i.title.replace(/^gym:.*/i, "gym").split(/[\s(:]/)[0].toLowerCase() || "gym")
+    i.lane === "fitness" ? (i.title.replace(/^gym:.*/i, "gym").replace(/^home:.*/i, "workout").split(/[\s(:]/)[0].toLowerCase() || "gym")
     : i.lane === "study" ? (/dsa/i.test(i.title) ? "DSA" : "study")
     : i.lane === "reading" ? "reading"
     : i.title.split(" ").slice(0, 2).join(" ").toLowerCase();
@@ -283,7 +284,20 @@ export function renderMorning(db: Db, date: string): string {
   const sleepLine = slept ? `
 <i>😴 slept ${formatHours(slept.hours)}</i>` : "";
   const tasks = morningTaskLine(db, date);
-  return [`☀️ <b>${dateLabel(date)}</b>${mark}${sleepLine}`, renderDayBlock(db, date), ...(tasks ? [tasks] : []), "", `<i>${morningTip(db, date)}</i>`].join("\n");
+  const routine = homeRoutineCard(db, date);
+  return [
+    `☀️ <b>${dateLabel(date)}</b>${mark}${sleepLine}`, renderDayBlock(db, date), ...(routine ? ["", routine] : []), ...(tasks ? [tasks] : []),
+    "", `<i>${morningTip(db, date)}</i>`,
+  ].join("\n");
+}
+
+/** Under an open home workout: the bodyweight routine for its split. Null on any other day. */
+export function homeRoutineCard(db: Db, date: string): string | null {
+  if (!isHome(db, date)) return null;
+  const it = loadItems(db, date).find((i) => i.lane === "fitness" && i.status === "planned" && /^home:/i.test(i.title));
+  if (!it) return null;
+  const label = it.title.replace(/^home:\s*/i, "");
+  return [`🏠 <b>Bodyweight: ${esc(label)}</b>`, ...homeRoutine(label).map((l) => `  · ${esc(l)}`), "<i>Rest 60–90 s. Top of the range on every set → next harder variation.</i>"].join("\n");
 }
 
 export function renderPlan(db: Db, date: string): string {

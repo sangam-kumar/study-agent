@@ -9,7 +9,7 @@ import { lastInsertId } from "./db/db.ts";
 import type { Db, SqlValue } from "./db/db.ts";
 import { displayName, loadCatalog, matchExercise, suggestExercise } from "./exercises.ts";
 import type { ExerciseRow } from "./exercises.ts";
-import { describeActivity, detectSplit, findSessionExercise, loadSession, proteinChange, sessionShape, suggestSplit } from "./fitness.ts";
+import { describeActivity, detectSplit, findSessionExercise, liftTitle, loadSession, proteinChange, sessionShape, suggestSplit } from "./fitness.ts";
 import { dateLabel, dayKey } from "./time.ts";
 import { formatSet } from "./sets.ts";
 import type { SetKind } from "./sets.ts";
@@ -510,7 +510,7 @@ function completeWorkoutItem(h: HandlerCtx, day: string, kind: "lift" | "mobilit
   const planned = gym.find((i) => i.status === "planned" || i.status === "skipped");
   if (planned) {
     if (split && planned.ref !== `rotation:fitness:${split.ordinal}`) {
-      h.rec.update("plan_item", planned.id as number, { title: `Gym: ${split.label}`, ref: `rotation:fitness:${split.ordinal}` });
+      h.rec.update("plan_item", planned.id as number, { title: liftTitle(h.db, day, split.label), ref: `rotation:fitness:${split.ordinal}` });
     }
     const item = h.rec.update("plan_item", planned.id as number, { status: "done" });
     touchDay(h, day);
@@ -525,7 +525,7 @@ function completeWorkoutItem(h: HandlerCtx, day: string, kind: "lift" | "mobilit
   if (!rot) return;
   touchDay(h, day);
   const id = h.rec.insert("plan_item", {
-    date: day, lane: "fitness", title: `Gym: ${rot.label}`, ref: `rotation:fitness:${rot.ordinal}`, source: "user", status: "done",
+    date: day, lane: "fitness", title: liftTitle(h.db, day, rot.label), ref: `rotation:fitness:${rot.ordinal}`, source: "user", status: "done",
   });
   completeSource(h, h.rec.get("plan_item", id)!);
 }
@@ -669,7 +669,7 @@ const HANDLERS: { [K in Op["type"]]: (h: HandlerCtx, op: Extract<Op, { type: K }
     const items = h.db.all<Row>("SELECT * FROM plan_item WHERE date = ? AND lane = 'fitness' ORDER BY id", op.date);
     const isOpen = (i: Row) => i.status === "planned" || i.status === "skipped";
     const lift = op.activity === "lift";
-    const title = lift ? `Gym: ${op.focus}` : op.focus;
+    const title = lift ? liftTitle(h.db, op.date, op.focus) : op.focus;
     // A lift keeps a rotation ref so logging sets finds and completes this item; the split follows the groups named, else coverage.
     const split = lift ? (detectSplit(h.db, op.groups ?? []) ?? suggestSplit(h.db, op.date)) : null;
     const ref = lift ? (split ? `rotation:fitness:${split.ordinal}` : null) : op.activity === "mobility" ? null : `activity:${op.activity}`;

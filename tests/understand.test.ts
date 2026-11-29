@@ -311,7 +311,7 @@ test("metric: grams add, a preset times a count is resolved in code, totals set,
   assert.equal(preset.kind, "ops");
   if (preset.kind === "ops") {
     assert.equal(preset.ops[0].type, "set_config");
-    assert.deepEqual(JSON.parse(preset.ops[0].value as string), { whey: 30, "soy chunks": 50 });
+    assert.deepEqual(JSON.parse(preset.ops[0].value as string), { whey: 30, "soy chunks": 50, egg: 6 });
   }
 });
 

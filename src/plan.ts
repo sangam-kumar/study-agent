@@ -15,6 +15,7 @@ export const BLOCK_LISTS = ["system-design", "frontier"] as const;
 const LIST_LABEL: Record<string, string> = { dsa: "DSA", "system-design": "System design", frontier: "Frontier lab" };
 
 const GYM_MIN = 105; // 1.5-2 h
+const HOME_MIN = 40; // bodyweight at home
 const MOBILITY_MIN = 20;
 const FRAGMENT_MIN = 45;
 const BLOCK_MIN = 90;
@@ -57,6 +58,8 @@ export interface PlanInput {
   /** Days since epoch: used to alternate between the block lists. */
   dayNumber: number;
   reading: PlanReading | null;
+  /** Inside the home window: bodyweight at home on lift days, no early wake, weekends rest. */
+  home?: boolean;
 }
 
 export interface DraftItem {
@@ -132,9 +135,13 @@ export function draftDay(input: PlanInput): DraftDay {
 
   // --- Fitness
   const gymOff = override === "TRAVEL";
+  const home = input.home === true;
   if (gymOff) {
     kind = "REST";
     notes.push("Travelling: no gym.");
+  } else if (home && input.weekday >= 5) {
+    kind = "REST";
+    notes.push("Home mode weekend: rest.");
   } else if ((kind === "REST" || kind === "MOBILITY") && input.weekday !== 6 && input.rotation) {
     // A slipped lift gets offered again: upgrade a quiet day only when the weekly floor is at risk.
     if (input.liftsDone + input.gymSlotsLeft < input.liftFloor) {
@@ -147,13 +154,14 @@ export function draftDay(input: PlanInput): DraftDay {
     items.push(
       item({
         lane: "fitness",
-        title: `Gym: ${input.rotation.label}`,
-        est_min: GYM_MIN,
+        title: `${home ? "Home" : "Gym"}: ${input.rotation.label}`,
+        est_min: home ? HOME_MIN : GYM_MIN,
         source: "pattern",
         ref: `rotation:fitness:${input.rotation.ordinal}`,
       }),
     );
-    wakeBy = input.gymWakeBy;
+    // A home workout fits any time of day: no early wake for it.
+    if (!home) wakeBy = input.gymWakeBy;
   } else if (kind === "MOBILITY") {
     const part = /lower/i.test(input.patternNote ?? "") ? " (lower)" : /upper/i.test(input.patternNote ?? "") ? " (upper)" : "";
     items.push(item({ lane: "fitness", title: `Mobility${part}`, est_min: MOBILITY_MIN, source: "pattern" }));

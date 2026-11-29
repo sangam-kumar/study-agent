@@ -1,6 +1,7 @@
 import type { Db } from "./db.ts";
 import { SCHEMA_SQL } from "./schema.ts";
 import { migrateV1Workouts } from "../fitness.ts";
+import { ensureCatalog } from "../exercises.ts";
 
 // Product-loop tables (spec §6). All CREATE ... IF NOT EXISTS so a partial run is safe to repeat.
 const V2_SQL = `
@@ -377,6 +378,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 10, name: "protein entries and agent feedback", sql: V10_SQL },
   { version: 11, name: "runs and CrossFit", sql: V11_SQL },
   { version: 12, name: "reminder hygiene: overdue nags", sql: V12_SQL },
+  // No schema change: inserts the bodyweight exercises added to the catalog for home mode.
+  { version: 13, name: "bodyweight exercises in the catalog", sql: "SELECT 1;", run: (db) => void ensureCatalog(db) },
 ];
 
 /** Apply any migration not yet recorded. Safe on a database that predates schema_migrations. */
